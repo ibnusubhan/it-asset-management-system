@@ -1,0 +1,104 @@
+{% extends 'base.html' %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <div>
+        <h2 class="fw-bold fs-3 mb-1">🏢 Register Aset General (GA)</h2>
+        <p class="text-muted mb-0">Tambahkan data inventaris umum seperti meja, kursi, AC, atau kendaraan.</p>
+    </div>
+    <a href="/ga" class="btn btn-outline-secondary btn-sm">← Kembali ke Dashboard GA</a>
+</div>
+
+<div class="card shadow-sm border-0">
+    <div class="card-body p-4">
+        <form action="/ga/add" method="POST">
+            <div class="row g-3">
+                <!-- 1. INFORMASI UTAMA -->
+                <div class="col-12">
+                    <h6 class="fw-bold text-primary mb-3 pb-2 border-bottom">📌 Informasi Umum Aset GA</h6>
+                </div>
+                
+                <div class="col-md-4">
+                    <label class="form-label fw-semibold">Tag Aset GA <span class="text-danger">*</span></label>
+                    <input type="text" name="asset_tag" class="form-control" placeholder="Contoh: GA-MJ-001" required>
+                    <small class="text-muted" style="font-size: 11px;">Gunakan format tag unik (misal: GA-FUR-001, GA-AC-002)</small>
+                </div>
+
+                <div class="col-md-4">
+                    <label class="form-label fw-semibold">Nama Barangnya <span class="text-danger">*</span></label>
+                    <input type="text" name="name" class="form-control" placeholder="Contoh: Meja Kerja Manager" required>
+                </div>
+
+                <div class="col-md-4">
+                    <label class="form-label fw-semibold">Kategori <span class="text-danger">*</span></label>
+                    <select name="category" class="form-select" required>
+                        <option value="">-- Pilih Kategori --</option>
+                        <option value="Furniture">Furniture (Meja/Kursi/Lemari)</option>
+                        <option value="Elektronik Kantor">Elektronik Kantor (AC/Kipas/TV)</option>
+                        <option value="Kendaraan Operasional">Kendaraan Operasional (Mobil/Motor)</option>
+                        <option value="Alat Kebersihan & GA">Alat Kebersihan & GA</option>
+                        <option value="Perlengkapan Bangunan">Perlengkapan Bangunan</option>
+                        <option value="Lainnya">Lainnya</option>
+                    </select>
+                </div>
+
+                <!-- 2. LOKASI & PENANGGUNG JAWAB -->
+                <div class="col-12 mt-4">
+                    <h6 class="fw-bold text-primary mb-3 pb-2 border-bottom">📍 Penempatan & Pengguna</h6>
+                </div>
+
+                <div class="col-md-4">
+                    <label class="form-label fw-semibold">Lokasi / Ruangan</label>
+                    <input type="text" name="location" class="form-control" placeholder="Contoh: Ruang HRD Lt. 2">
+                </div>
+
+                <div class="col-md-4">
+                    <label class="form-label fw-semibold">Status Aset</label>
+                    <select name="status" class="form-select" required>
+                        <option value="Available">Available (Tersedia / Stok)</option>
+                        <option value="In Use">In Use (Sedang Digunakan)</option>
+                        <option value="Repair">Repair (Dalam Perbaikan)</option>
+                        <option value="Damaged">Damaged / Rusak</option>
+                    </select>
+                </div>
+
+                <div class="col-md-4">
+                    <label class="form-label fw-semibold">Pemegang / Karyawan</label>
+                    <select name="user_id" class="form-select">
+                        <option value="">-- Tidak Ada / Stok --</option>
+                        {% for emp in employees %}
+                        <option value="{{ emp.id }}">{{ emp.full_name }} ({{ emp.department }})</option>
+                        {% endfor %}
+                    </select>
+                </div>
+
+                <!-- 3. PEMBELIAN & CATATAN -->
+                <div class="col-12 mt-4">
+                    <h6 class="fw-bold text-primary mb-3 pb-2 border-bottom">🛒 Pembelian & Catatan</h6>
+                </div>
+
+                <div class="col-md-4">
+                    <label class="form-label fw-semibold">Tanggal Pembelian</label>
+                    <input type="date" name="purchase_date" class="form-control">
+                </div>
+
+                <div class="col-md-4">
+                    <label class="form-label fw-semibold">Harga Beli (Rp)</label>
+                    <input type="number" name="purchase_cost" class="form-control" placeholder="0" min="0">
+                </div>
+
+                <div class="col-md-4">
+                    <label class="form-label fw-semibold">Catatan Khusus</label>
+                    <input type="text" name="notes" class="form-control" placeholder="Kondisi fisik / keterangan tambahan">
+                </div>
+
+                <!-- TOMBOL SUBMIT -->
+                <div class="col-12 mt-4 d-flex justify-content-end gap-2">
+                    <a href="/ga" class="btn btn-secondary px-4">Batal</a>
+                    <button type="submit" class="btn btn-primary px-4 fw-bold">🚀 Simpan Aset GA</button>
+                </div>
+            </div>
+        </form>
+    </div>
+</div>
+{% endblock %}

@@ -2,70 +2,386 @@
 
 {% block content %}
 <style>
+    .detail-header-banner {
+        background: linear-gradient(135deg, #1e3c72 0%, #2a5298 100%);
+        color: #ffffff;
+        border-radius: 12px 12px 0 0;
+    }
+    .info-row {
+        display: flex;
+        align-items: flex-start;
+        padding: 0.65rem 0;
+        border-bottom: 1px solid #f1f5f9;
+        font-size: 0.92rem;
+    }
+    .info-row:last-child {
+        border-bottom: none;
+    }
+    .info-label {
+        width: 38%;
+        color: #64748b;
+        font-weight: 600;
+        flex-shrink: 0;
+    }
+    .info-value {
+        width: 62%;
+        color: #0f172a;
+        font-weight: 600;
+    }
+    .device-photo-box {
+        background-color: #f8fafc;
+        border: 2px dashed #cbd5e1;
+        border-radius: 12px;
+        min-height: 230px;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        overflow: hidden;
+        position: relative;
+        transition: border-color 0.2s ease;
+    }
+    .device-photo-box:hover {
+        border-color: #3b82f6;
+    }
+    .device-photo-img {
+        width: 100%;
+        max-height: 280px;
+        object-fit: cover;
+        cursor: zoom-in;
+        border-radius: 10px;
+    }
+    .sticker-wrapper {
+        background-color: #f8fafc;
+        border: 1px dashed #cbd5e1;
+        border-radius: 12px;
+        padding: 1rem;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+    }
+    /* Desain Stiker Label Zebra 90mm */
+    .label-sticker-90mm {
+        width: 340px;
+        border: 2px solid #000000;
+        background: #ffffff;
+        color: #000000;
+        font-family: Arial, Helvetica, sans-serif;
+        box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
+    }
+    .label-sticker-header {
+        background-color: #162b4d;
+        color: #ffffff;
+        padding: 6px 10px;
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        border-bottom: 2px solid #000000;
+        -webkit-print-color-adjust: exact;
+        print-color-adjust: exact;
+    }
+    .label-logo-circle {
+        width: 26px;
+        height: 26px;
+        background: #ffffff;
+        color: #d32f2f;
+        border-radius: 50%;
+        font-weight: 900;
+        font-size: 14px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        flex-shrink: 0;
+    }
+    .label-sticker-body {
+        display: flex;
+    }
+    .label-sticker-table {
+        width: 68%;
+        border-collapse: collapse;
+        font-size: 11px;
+    }
+    .label-sticker-table td {
+        border-bottom: 1px solid #000000;
+        border-right: 1px solid #000000;
+        padding: 4px 6px;
+        font-weight: bold;
+    }
+    .label-sticker-table tr:last-child td {
+        border-bottom: none;
+    }
+    .label-sticker-qr {
+        width: 32%;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        padding: 6px;
+        text-align: center;
+    }
+    .label-sticker-qr img {
+        width: 82px;
+        height: 82px;
+    }
+
+    /* KHUSUS SAAT PRINT STIKER */
     @media print {
-        body * { visibility: hidden; }
-        #printable-label, #printable-label * { visibility: visible; }
-        #printable-label { position: absolute; left: 0; top: 0; }
-        .no-print { display: none !important; }
+        body * {
+            visibility: hidden;
+        }
+        #printableSticker, #printableSticker * {
+            visibility: visible;
+        }
+        #printableSticker {
+            position: fixed;
+            left: 0;
+            top: 0;
+            box-shadow: none;
+            margin: 0;
+        }
     }
 </style>
 
-<div class="row justify-content-center">
-    <div class="col-md-8">
-        <div class="d-flex justify-content-between align-items-center mb-3 no-print">
-            <a href="/" class="btn btn-outline-secondary btn-sm">&larr; Kembali ke Dashboard</a>
-            <button onclick="window.print()" class="btn btn-success btn-sm">🖨️ Cetak Stiker Label</button>
+<div class="container-fluid py-3">
+    <!-- TOP ACTION BAR -->
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+        <a href="/" class="btn btn-outline-secondary btn-sm fw-semibold bg-white shadow-sm px-3 py-2">
+            ← Kembali ke Dashboard
+        </a>
+        <div class="d-flex gap-2">
+            {% if current_user.is_authenticated and current_user.role in ['IT', 'Admin'] %}
+                <a href="{{ url_for('edit_asset', id=asset.id) }}" class="btn btn-warning btn-sm fw-bold shadow-sm px-3 py-2">
+                    ✏️ Edit Data Aset
+                </a>
+            {% endif %}
+            <button type="button" onclick="window.print()" class="btn btn-success btn-sm fw-bold shadow-sm px-3 py-2">
+                🖨️ Cetak Stiker Label
+            </button>
+        </div>
+    </div>
+
+    <!-- MAIN CARD -->
+    <div class="card border-0 shadow-sm rounded-3 overflow-hidden">
+        <!-- HEADER BANNER -->
+        <div class="detail-header-banner p-3 px-4 d-flex flex-wrap justify-content-between align-items-center gap-2">
+            <div class="d-flex align-items-center gap-2">
+                <span class="fs-4">🖥️</span>
+                <div>
+                    <h4 class="mb-0 fw-bold">Detail Aset: {{ asset.asset_tag }}</h4>
+                    <small class="text-white-50">PT Sangwan Dinasindo — IT Asset Management System</small>
+                </div>
+            </div>
+            <div>
+                {% if asset.status == 'In Use' %}
+                    <span class="badge bg-success fs-6 px-3 py-2 rounded-pill shadow-sm">● In Use</span>
+                {% elif asset.status == 'Available' %}
+                    <span class="badge bg-info text-dark fs-6 px-3 py-2 rounded-pill shadow-sm">● Available</span>
+                {% elif asset.status == 'Repair' %}
+                    <span class="badge bg-warning text-dark fs-6 px-3 py-2 rounded-pill shadow-sm">● Repair</span>
+                {% else %}
+                    <span class="badge bg-danger fs-6 px-3 py-2 rounded-pill shadow-sm">● {{ asset.status }}</span>
+                {% endif %}
+            </div>
         </div>
 
-        <div class="card shadow-sm mb-4">
-            <div class="card-header bg-white fw-bold">Detail Aset: {{ asset.asset_tag }}</div>
-            <div class="card-body">
-                <div class="row align-items-center">
-                    <div class="col-md-7">
-                        <table class="table table-borderless mb-0">
-                            <tr>
-                                <th class="ps-0 text-muted" style="width: 35%;">Nama Perangkat</th>
-                                <td>: <strong>{{ asset.name }}</strong></td>
-                            </tr>
-                            <tr>
-                                <th class="ps-0 text-muted">Tag Aset</th>
-                                <td>: <code>{{ asset.asset_tag }}</code></td>
-                            </tr>
-                            <tr>
-                                <th class="ps-0 text-muted">Kategori</th>
-                                <td>: {{ asset.category }}</td>
-                            </tr>
-                            <tr>
-                                <th class="ps-0 text-muted">Serial Number</th>
-                                <td>: {{ asset.serial_number or '-' }}</td>
-                            </tr>
-                            <tr>
-                                <th class="ps-0 text-muted">Status</th>
-                                <td>: <span class="badge bg-primary">{{ asset.status }}</span></td>
-                            </tr>
-                            <tr>
-                                <th class="ps-0 text-muted">Pengguna</th>
-                                <td>: {{ asset.assigned_to or '-' }}</td>
-                            </tr>
-                            <tr>
-                                <th class="ps-0 text-muted">Catatan</th>
-                                <td>: {{ asset.notes or '-' }}</td>
-                            </tr>
-                        </table>
-                    </div>
+        <!-- BODY CONTENT: 2 KOLOM UTAMA -->
+        <div class="card-body p-4 bg-white">
+            <div class="row g-4">
+                <!-- KOLOM KIRI: SPESIFIKASI & INFORMASI LENGKAP -->
+                <div class="col-12 col-lg-7">
+                    <div class="p-3 px-4 rounded-3 border bg-white h-100">
+                        <h6 class="fw-bold text-primary text-uppercase mb-3 pb-2 border-bottom">
+                            📋 Informasi & Spesifikasi Perangkat
+                        </h6>
 
-                    <!-- Label QR Code -->
-                    <div class="col-md-5 d-flex justify-content-center align-items-center">
-                        <div id="printable-label" class="border p-3 text-center rounded bg-light" style="max-width: 220px;">
-                            <small class="fw-bold d-block text-uppercase border-bottom pb-1 mb-2">PROPERTY OF IT DEPT</small>
-                            <img src="data:image/png;base64,{{ qr_code }}" alt="QR Code" class="img-fluid" style="width: 140px; height: 140px;">
-                            <div class="fw-bold fs-5 mt-1">{{ asset.asset_tag }}</div>
-                            <small class="text-muted d-block">{{ asset.name }}</small>
+                        <div class="info-row">
+                            <div class="info-label">Nama Perangkat</div>
+                            <div class="info-value fs-6 text-dark">: {{ asset.name }}</div>
+                        </div>
+
+                        <div class="info-row">
+                            <div class="info-label">Tag Aset</div>
+                            <div class="info-value">: <span class="text-primary fw-bold">{{ asset.asset_tag }}</span></div>
+                        </div>
+
+                        <div class="info-row">
+                            <div class="info-label">Kategori</div>
+                            <div class="info-value">: <span class="badge bg-secondary px-2 py-1">{{ asset.category }}</span></div>
+                        </div>
+
+                        <div class="info-row">
+                            <div class="info-label">Lokasi / Area</div>
+                            <div class="info-value">: 📍 {{ asset.location or '-' }}</div>
+                        </div>
+
+                        <div class="info-row">
+                            <div class="info-label">
+                                {% if 'cctv' in asset.category.lower() or 'camera' in asset.category.lower() %}
+                                    IP / MAC Address
+                                {% else %}
+                                    Serial Number
+                                {% endif %}
+                            </div>
+                            <div class="info-value">
+                                : {% if asset.serial_number and asset.serial_number != '-' %}
+                                    <code class="bg-light text-danger px-2 py-1 rounded border fw-bold">{{ asset.serial_number }}</code>
+                                  {% else %}
+                                    <span class="text-muted">-</span>
+                                  {% endif %}
+                            </div>
+                        </div>
+
+                        <div class="info-row">
+                            <div class="info-label">Spesifikasi</div>
+                            <div class="info-value">
+                                : {{ asset.processor or '-' }} / {{ asset.ram or '-' }} / {{ asset.storage or '-' }}
+                            </div>
+                        </div>
+
+                        <div class="info-row">
+                            <div class="info-label">OS & Office</div>
+                            <div class="info-value">: {{ asset.os or '-' }} | {{ asset.office or '-' }}</div>
+                        </div>
+
+                        <div class="info-row">
+                            <div class="info-label">No. PO / Tgl Beli</div>
+                            <div class="info-value">: {{ asset.po_number or '-' }} ({{ asset.purchase_date or '-' }})</div>
+                        </div>
+
+                        <div class="info-row">
+                            <div class="info-label">Garansi Berakhir</div>
+                            <div class="info-value">: {{ asset.warranty_expiry or '-' }}</div>
+                        </div>
+
+                        <div class="info-row">
+                            <div class="info-label">Pengguna Saat Ini</div>
+                            <div class="info-value">: 👤 {{ asset.assigned_to or 'Stock / Belum Digunakan' }}</div>
+                        </div>
+
+                        <div class="info-row">
+                            <div class="info-label">Catatan</div>
+                            <div class="info-value text-muted fw-normal">: {{ asset.notes or '-' }}</div>
                         </div>
                     </div>
+                </div>
+
+                <!-- KOLOM KANAN: FOTO VIEW PERANGKAT + PREVIEW STIKER LABEL -->
+                <div class="col-12 col-lg-5 d-flex flex-column gap-4">
+                    
+                    <!-- CARD 1: FOTO FISIK PERANGKAT -->
+                    <div class="p-3 rounded-3 border bg-white">
+                        <div class="d-flex justify-content-between align-items-center mb-2 pb-2 border-bottom">
+                            <h6 class="fw-bold text-dark mb-0">📸 Foto Fisik Perangkat</h6>
+                            {% if asset.photo %}
+                                <span class="badge bg-success-subtle text-success border border-success-subtle">Tersedia</span>
+                            {% endif %}
+                        </div>
+
+                        <div class="device-photo-box p-2">
+                            {% if asset.photo %}
+                                <img src="{{ url_for('static', filename='uploads/assets/' + asset.photo) }}"
+                                     alt="Foto {{ asset.name }}"
+                                     class="device-photo-img"
+                                     data-bs-toggle="modal"
+                                     data-bs-target="#photoZoomModal"
+                                     title="Klik untuk memperbesar foto">
+                                <small class="text-muted mt-1" style="font-size: 0.75rem;">🔍 Klik gambar untuk perbesar</small>
+                            {% else %}
+                                <div class="text-center p-4 text-muted">
+                                    <div class="fs-1 opacity-50 mb-1">📷</div>
+                                    <div class="fw-semibold small">Belum ada foto perangkat</div>
+                                    <small class="d-block opacity-75" style="font-size: 0.75rem;">Upload foto kondisi fisik perangkat di bawah ini</small>
+                                </div>
+                            {% endif %}
+                        </div>
+
+                        <!-- FORM UPLOAD / GANTI FOTO (KHUSUS IT / ADMIN LOGIN) -->
+                        {% if current_user.is_authenticated and current_user.role in ['IT', 'Admin'] %}
+                        <form action="{{ url_for('upload_asset_photo', id=asset.id) }}" method="POST" enctype="multipart/form-data" class="mt-3">
+                            <div class="input-group input-group-sm">
+                                <input type="file" name="asset_photo" accept="image/*" class="form-control" required>
+                                <button type="submit" class="btn btn-primary fw-bold">
+                                    {{ '🔄 Ganti Foto' if asset.photo else '⬆️ Upload Foto' }}
+                                </button>
+                            </div>
+                        </form>
+                        {% if asset.photo %}
+                        <form action="{{ url_for('delete_asset_photo', id=asset.id) }}" method="POST" class="mt-2 text-end">
+                            <button type="submit" class="btn btn-link btn-sm text-danger text-decoration-none p-0" style="font-size: 0.78rem;" onclick="return confirm('Hapus foto perangkat ini?')">
+                                🗑️ Hapus Foto
+                            </button>
+                        </form>
+                        {% endif %}
+                        {% endif %}
+                    </div>
+
+                    <!-- CARD 2: PREVIEW STIKER LABEL (90mm) -->
+                    <div class="sticker-wrapper">
+                        <small class="text-muted fw-semibold mb-2">Preview Stiker Label Asset IT (90mm):</small>
+                        
+                        <div id="printableSticker" class="label-sticker-90mm">
+                            <div class="label-sticker-header">
+                                <div class="label-logo-circle">W</div>
+                                <div style="line-height: 1.2;">
+                                    <div style="font-size: 11px; font-weight: 800; letter-spacing: 0.3px;">PT. SANGWAN DINASINDO</div>
+                                    <div style="font-size: 9px; opacity: 0.9;">PROPERTY OF IT SWD</div>
+                                </div>
+                            </div>
+                            <div class="label-sticker-body">
+                                <table class="label-sticker-table">
+    <tr>
+        <td style="width: 38%;">Nama Asset</td>
+        <td>: {{ asset.name[:22] }}</td>
+    </tr>
+    <tr>
+        <td>No Tag</td>
+        <td>: {{ asset.asset_tag }}</td>
+    </tr>
+    <tr>
+        <td>Lokasi</td>
+        <td>: {{ (asset.location or '-')[:22] }}</td>
+    </tr>
+    <tr>
+        <td>S/N</td>
+        <td>: {{ (asset.serial_number or '-')[:22] }}</td>
+    </tr>
+    <tr>
+        <td>Date Purch</td>
+        <td>: {{ asset.purchase_date or '-' }}</td>
+    </tr>
+    <tr>
+        <td>Update Data</td>
+        <td>: {{ current_update_date }}</td>
+    </tr>
+</table>
+                                <div class="label-sticker-qr">
+                                    <img src="data:image/png;base64,{{ qr_code }}" alt="QR Code">
+                                    <div style="font-size: 9px; font-weight: bold; margin-top: 2px;">{{ asset.asset_tag }}</div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
                 </div>
             </div>
         </div>
     </div>
 </div>
+
+<!-- MODAL PERBESAR FOTO PERANGKAT -->
+{% if asset.photo %}
+<div class="modal fade" id="photoZoomModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-centered">
+        <div class="modal-content border-0 shadow">
+            <div class="modal-header bg-dark text-white py-2">
+                <h6 class="modal-title fw-bold">📸 {{ asset.asset_tag }} — {{ asset.name }}</h6>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body p-2 bg-dark text-center">
+                <img src="{{ url_for('static', filename='uploads/assets/' + asset.photo) }}" alt="Foto Perangkat" class="img-fluid rounded" style="max-height: 80vh;">
+            </div>
+        </div>
+    </div>
+</div>
+{% endif %}
 {% endblock %}

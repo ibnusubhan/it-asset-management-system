@@ -1,36 +1,309 @@
 {% extends 'base.html' %}
 
 {% block content %}
-<h2 class="mb-4">Riwayat & Log Aset</h2>
+<!-- DataTables Bootstrap 5 CSS -->
+<link rel="stylesheet" href="https://cdn.datatables.net/1.13.6/css/dataTables.bootstrap5.min.css">
 
-<div class="card shadow-sm">
-    <div class="card-body p-0">
-        <table class="table table-hover align-middle mb-0">
-            <thead class="table-light">
-                <tr>
-                    <th>Waktu</th>
-                    <th>Tag Aset</th>
-                    <th>Nama Aset</th>
-                    <th>Pengguna Terkait</th>
-                    <th>Aksi</th>
-                    <th>Catatan</th>
-                </tr>
-            </thead>
-            <tbody>
-                {% for log in logs %}
-                <tr>
-                    <td><small class="text-muted">{{ log.action_date }}</small></td>
-                    <td><code>{{ log.asset_tag }}</code></td>
-                    <td>{{ log.asset_name }}</td>
-                    <td>{{ log.emp_name or '-' }}</td>
-                    <td><span class="badge bg-info text-dark">{{ log.action }}</span></td>
-                    <td>{{ log.notes or '-' }}</td>
-                </tr>
-                {% else %}
-                <tr><td colspan="6" class="text-center py-4">Belum ada riwayat aktivitas.</td></tr>
-                {% endfor %}
-            </tbody>
-        </table>
+<!-- HEADER HALAMAN -->
+<div class="d-flex flex-column flex-sm-row justify-content-between align-items-sm-center gap-3 mb-4">
+    <div>
+        <h2 class="mb-0 fw-bold fs-3">📜 Riwayat & Logs Aktivitas Aset</h2>
+        <small class="text-muted d-block mt-1">Gabungan riwayat pendaftaran aset, mutasi pengguna, dan catatan servis (IT & GA)</small>
+    </div>
+    <div>
+        <button type="button" class="btn btn-primary fw-semibold" data-bs-toggle="modal" data-bs-target="#addMaintenanceModal">
+            + Catat Perbaikan Baru
+        </button>
     </div>
 </div>
-{% endblock %} Japanese yes bloom bloom bloom by one yeah let's get temper destiny inside button inside button yeah yeah see yeah traffic freelance connected okay temperature nice decent directory mana de mana
+
+<!-- KARTU TABEL & FILTER TANGGAL/JAM -->
+<div class="card shadow-sm border-0">
+    <div class="p-3 bg-light border-bottom">
+        <div class="row g-2 align-items-end">
+            <div class="col-12 col-md-3">
+                <label class="form-label small fw-semibold text-muted mb-1">Cari Kata Kunci</label>
+                <input type="text" id="maintenanceSearchInput" class="form-control form-control-sm" placeholder="🔍 Cari tag, aktivitas, nama...">
+            </div>
+            <div class="col-6 col-md-3">
+                <label class="form-label small fw-semibold text-muted mb-1">Dari Tanggal & Jam</label>
+                <input type="datetime-local" id="minDate" class="form-control form-control-sm">
+            </div>
+            <div class="col-6 col-md-3">
+                <label class="form-label small fw-semibold text-muted mb-1">Sampai Tanggal & Jam</label>
+                <input type="datetime-local" id="maxDate" class="form-control form-control-sm">
+            </div>
+            <div class="col-12 col-md-3 d-flex gap-2">
+                <button type="button" class="btn btn-sm btn-primary w-100" id="filterDateBtn">Filter Waktu</button>
+                <button type="button" class="btn btn-sm btn-outline-secondary w-100" id="resetMaintBtn">Reset</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- TABEL RIWAYAT LOGS -->
+    <div class="card-body p-3">
+        <div class="table-responsive">
+            <table id="maintenanceTable" class="table table-hover align-middle mb-0 text-nowrap w-100">
+                <thead class="table-light">
+                    <tr>
+                        <th class="ps-3">Tanggal & Waktu</th>
+                        <th class="text-center">Tipe</th>
+                        <th>Tag Aset</th>
+                        <th>Nama Perangkat / Barang</th>
+                        <th>Aktivitas</th>
+                        <th>Keterangan / Deskripsi</th>
+                        <th>PIC / Teknisi</th>
+                        <th>Biaya (Rp)</th>
+                        <th>Status</th>
+                        <th class="text-center">Aksi</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for log in logs %}
+                    <tr>
+                        <td class="ps-3 fw-semibold text-secondary" data-order="{{ log.log_date }}">
+                            {{ log.log_date.replace('T', ' ') if log.log_date else '-' }}
+                        </td>
+                        <!-- KOLOM BARU: PENANDA TIPE ASET (IT / GA) -->
+                        <td class="text-center">
+                            {% if log.asset_type == 'GA' %}
+                                <span class="badge bg-success">GA</span>
+                            {% else %}
+                                <span class="badge bg-primary">IT</span>
+                            {% endif %}
+                        </td>
+                        <td class="fw-bold text-primary">{{ log.asset_tag }}</td>
+                        <td class="fw-semibold">{{ log.asset_name }}</td>
+                        <td>
+                            <span class="badge {% if log.activity_type == 'Maintenance' %}bg-warning text-dark{% else %}bg-info text-dark{% endif %}">
+                                {{ log.activity_type }}
+                            </span>
+                        </td>
+                        <td><span class="text-wrap d-inline-block" style="max-width: 250px;">{{ log.description }}</span></td>
+                        <td><small class="fw-bold">{{ log.person_in_charge }}</small></td>
+                        <td class="fw-bold text-success">
+                            {% if log.cost != '-' and log.cost != '0' %}
+                                Rp {{ "{:,.0f}".format(log.cost|float) }}
+                            {% else %}
+                                -
+                            {% endif %}
+                        </td>
+                        <td>
+                            {% if log.status == 'In Progress' %}
+                                <span class="badge bg-warning text-dark">⏳ In Progress</span>
+                            {% elif log.status == 'Completed' %}
+                                <span class="badge bg-success">✅ Selesai</span>
+                            {% elif log.status == 'System Log' %}
+                                <span class="badge bg-secondary">System</span>
+                            {% else %}
+                                <span class="badge bg-danger">{{ log.status }}</span>
+                            {% endif %}
+                        </td>
+                        <td class="text-center py-2">
+                            {% if log.activity_type == 'Maintenance' and log.maint_id %}
+                                <button type="button" class="btn btn-sm btn-outline-warning fw-semibold" data-bs-toggle="modal" data-bs-target="#editMaintModal{{ log.maint_id }}">
+                                    ✏️ Update
+                                </button>
+                            {% else %}
+                                <span class="text-muted small">🔒 Locked</span>
+                            {% endif %}
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<!-- MODAL TAMBAH CATATAN PERBAIKAN -->
+<div class="modal fade" id="addMaintenanceModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-lg">
+        <div class="modal-content border-0 shadow">
+            <div class="modal-header bg-primary text-white">
+                <h5 class="modal-title fw-bold">🛠️ Tambah Catatan Perbaikan</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <form action="/maintenance/add" method="POST">
+                <div class="modal-body p-4">
+                    <div class="row g-3">
+                        <div class="col-md-6">
+                            <label class="form-label fw-semibold">Pilih Perangkat / Aset *</label>
+                            <select name="asset_id" class="form-select" required>
+                                <option value="">-- Pilih Aset --</option>
+                                {% for ast in assets %}
+                                    <option value="{{ ast.id }}">{{ ast.asset_tag }} - {{ ast.name }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label fw-semibold">Tanggal & Jam Masuk Servis *</label>
+                            <input type="datetime-local" name="start_date" id="addStartDate" class="form-control" required>
+                        </div>
+                        <div class="col-md-12">
+                            <label class="form-label fw-semibold">Kendala / Deskripsi Kerusakan *</label>
+                            <textarea name="issue_description" class="form-control" rows="2" placeholder="Contoh: Baterai kembung / Layar bergaris" required></textarea>
+                        </div>
+                        <div class="col-md-12">
+                            <label class="form-label fw-semibold">Tindakan Perbaikan</label>
+                            <textarea name="action_taken" class="form-control" rows="2" placeholder="Contoh: Ganti baterai baru / Install ulang OS"></textarea>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label fw-semibold">Nama Teknisi IT</label>
+                            <input type="text" name="technician" class="form-control" placeholder="Nama Teknisi IT">
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label fw-semibold">Nama Vendor / Tempat Servis</label>
+                            <input type="text" name="vendor_name" class="form-control" placeholder="Contoh: Lenovo Service Center">
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label fw-semibold">Biaya Perbaikan (Rp)</label>
+                            <input type="number" name="cost" class="form-control" placeholder="0" value="0">
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label fw-semibold">Status Perbaikan *</label>
+                            <select name="status" class="form-select" required>
+                                <option value="In Progress">⏳ In Progress (Dalam Perbaikan)</option>
+                                <option value="Completed">✅ Completed (Selesai)</option>
+                                <option value="Cancelled">❌ Cancelled (Dibatalkan)</option>
+                            </select>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer bg-light">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Batal</button>
+                    <button type="submit" class="btn btn-primary fw-bold">Simpan Perbaikan</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- MODAL EDIT / UPDATE PERBAIKAN -->
+{% for log in logs %}
+{% if log.activity_type == 'Maintenance' and log.maint_id %}
+<div class="modal fade" id="editMaintModal{{ log.maint_id }}" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-lg">
+        <div class="modal-content border-0 shadow">
+            <div class="modal-header bg-warning text-dark">
+                <h5 class="modal-title fw-bold">✏️ Update Perbaikan: {{ log.asset_tag }} - {{ log.asset_name }}</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <form action="/maintenance/edit/{{ log.maint_id }}" method="POST">
+                <div class="modal-body p-4">
+                    <div class="row g-3">
+                        <div class="col-md-12">
+                            <label class="form-label fw-semibold">Kendala / Deskripsi Kerusakan *</label>
+                            <textarea name="issue_description" class="form-control" rows="2" required>{{ log.description.split(' | Action: ')[0] if ' | Action: ' in log.description else log.description }}</textarea>
+                        </div>
+                        <div class="col-md-12">
+                            <label class="form-label fw-semibold">Tindakan Perbaikan</label>
+                            <textarea name="action_taken" class="form-control" rows="2" placeholder="Isi perbaikan yang sudah dilakukan">{{ log.description.split(' | Action: ')[1] if ' | Action: ' in log.description else '' }}</textarea>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label fw-semibold">Nama Teknisi IT / Vendor</label>
+                            <input type="text" name="technician" class="form-control" value="{{ log.person_in_charge if log.person_in_charge != 'System/Admin' else '' }}">
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label fw-semibold">Biaya Perbaikan (Rp)</label>
+                            <input type="number" name="cost" class="form-control" value="{{ log.cost if log.cost != '-' else 0 }}">
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label fw-semibold">Status Perbaikan *</label>
+                            <select name="status" class="form-select" required>
+                                <option value="In Progress" {% if log.status == 'In Progress' %}selected{% endif %}>⏳ In Progress</option>
+                                <option value="Completed" {% if log.status == 'Completed' %}selected{% endif %}>✅ Completed (Selesai)</option>
+                                <option value="Cancelled" {% if log.status == 'Cancelled' %}selected{% endif %}>❌ Cancelled</option>
+                            </select>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label fw-semibold">Tanggal Selesai</label>
+                            <input type="datetime-local" name="completion_date" class="form-control">
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer bg-light">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Batal</button>
+                    <button type="submit" class="btn btn-warning fw-bold">Update Catatan</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+{% endif %}
+{% endfor %}
+
+<!-- JQUERY & DATATABLES SCRIPT -->
+<script src="https://code.jquery.com/jquery-3.7.0.min.js"></script>
+<script src="https://cdn.datatables.net/1.13.6/js/jquery.dataTables.min.js"></script>
+<script src="https://cdn.datatables.net/1.13.6/js/dataTables.bootstrap5.min.js"></script>
+
+<script>
+$(document).ready(function() {
+    // Custom filter DataTables untuk rentang tanggal
+    $.fn.dataTable.ext.search.push(
+        function(settings, data, dataIndex) {
+            var minVal = $('#minDate').val();
+            var maxVal = $('#maxDate').val();
+            var rowDateStr = data[0]; // Kolom Tanggal & Waktu
+
+            if (!minVal && !maxVal) return true;
+            if (!rowDateStr) return true;
+
+            var rowDate = new Date(rowDateStr.replace(' ', 'T'));
+            var minDate = minVal ? new Date(minVal) : null;
+            var maxDate = maxVal ? new Date(maxVal) : null;
+
+            if (
+                (minDate === null && maxDate === null) ||
+                (minDate === null && rowDate <= maxDate) ||
+                (minDate <= rowDate && maxDate === null) ||
+                (minDate <= rowDate && rowDate <= maxDate)
+            ) {
+                return true;
+            }
+            return false;
+        }
+    );
+
+    var table = $('#maintenanceTable').DataTable({
+        "pageLength": 10,
+        "lengthMenu": [10, 20, 50, 100],
+        "order": [[0, "desc"]],
+        "dom": "<'row mb-2'<'col-sm-12 col-md-6'l><'col-sm-12 col-md-6'f>>" +
+               "<'row'<'col-sm-12'tr>>" +
+               "<'row mt-3'<'col-sm-12 col-md-5'i><'col-sm-12 col-md-7'p>>",
+        "language": {
+            "lengthMenu": "Tampilkan _MENU_ data per halaman",
+            "zeroRecords": "Data logs tidak ditemukan",
+            "info": "Menampilkan _START_ sampai _END_ dari _TOTAL_ logs",
+            "infoEmpty": "Menampilkan 0 data",
+            "infoFiltered": "(disaring dari total _MAX_ logs)",
+            "paginate": {
+                "first": "Pertama",
+                "last": "Terakhir",
+                "next": "Selanjutnya",
+                "previous": "Sebelumnya"
+            }
+        }
+    });
+
+    $('.dataTables_filter').hide();
+
+    $('#maintenanceSearchInput').on('keyup', function() {
+        table.search(this.value).draw();
+    });
+
+    $('#filterDateBtn').on('click', function() {
+        table.draw();
+    });
+
+    $('#resetMaintBtn').on('click', function() {
+        $('#maintenanceSearchInput').val('');
+        $('#minDate').val('');
+        $('#maxDate').val('');
+        table.search('').columns().search('').draw();
+    });
+});
+</script>
+{% endblock %}

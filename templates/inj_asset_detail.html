@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Detail & Label Asset Injection - {{ asset.asset_tag }}</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <style>
+        body { background-color: #f4f6f9; font-family: Arial, Helvetica, sans-serif; }
+        .inj-label-card {
+            width: 95mm; border: 2px solid #000; background-color: #ffffff;
+            margin: 0 auto; font-size: 8pt;
+        }
+        .inj-label-header {
+            background-color: #0f766e !important; color: #ffffff;
+            display: flex; align-items: center; border-bottom: 2px solid #000;
+            padding: 4px 8px; -webkit-print-color-adjust: exact; print-color-adjust: exact;
+        }
+        .inj-logo-box {
+            width: 24px; height: 24px; background-color: #fff; border-radius: 50%;
+            display: flex; align-items: center; justify-content: center;
+            margin-right: 8px; border: 1px solid #000;
+        }
+        .inj-label-table { width: 100%; border-collapse: collapse; }
+        .inj-label-table td { border-bottom: 1px solid #000; padding: 3px 6px; font-weight: 600; }
+        .inj-label-table tr:last-child td { border-bottom: none; }
+        .inj-label-table td.label-key { width: 28%; border-right: 1px solid #000; }
+        .inj-label-table td.qr-col { width: 25%; text-align: center; border-left: 1px solid #000; padding: 4px; }
+        @media print { .no-print { display: none !important; } body { background: #fff; } }
+    </style>
+</head>
+<body class="py-4">
+<div class="container">
+    <div class="d-flex justify-content-between align-items-center mb-4 no-print">
+        <a href="/injection" class="btn btn-outline-secondary btn-sm bg-white">← Kembali ke Dashboard Injection</a>
+        <button onclick="window.print()" class="btn btn-sm fw-bold text-white" style="background-color: #0f766e;">🖨️ Cetak Label Ini</button>
+    </div>
+
+    <div class="mb-4">
+        <div class="inj-label-card shadow-sm">
+            <div class="inj-label-header">
+                <div class="inj-logo-box"><span class="fw-bold text-danger">W</span></div>
+                <div style="font-weight: bold; font-size: 7pt; line-height: 1.15;">
+                    PT. SANGWAN DINASINDO<br>PROPERTY OF INJECTION
+                </div>
+            </div>
+            <table class="inj-label-table">
+                <tr>
+                    <td class="label-key">Nama Asset</td>
+                    <td>: {{ asset.name }}</td>
+                    <td rowspan="5" class="qr-col">
+                        <img src="data:image/png;base64,{{ qr_code }}" style="width: 19mm; height: 19mm;">
+                        <div style="font-size: 6pt; font-weight: bold;">{{ asset.asset_tag }}</div>
+                    </td>
+                </tr>
+                <tr><td class="label-key">Date Purch</td><td>: {{ asset.purchase_date or '-' }}</td></tr>
+                <tr><td class="label-key">Spek</td><td>: {{ asset.model_spec or '-' }}</td></tr>
+                <tr><td class="label-key">No Asset</td><td>: {{ asset.asset_tag }}</td></tr>
+                <tr><td class="label-key">Up date</td><td>: {{ current_update_date }}</td></tr>
+            </table>
+        </div>
+    </div>
+
+    <div class="card border-0 shadow-sm mx-auto no-print" style="max-width: 600px;">
+        <div class="card-header text-white fw-bold" style="background-color: #0f766e;">
+            ⚙️ Informasi Detail Asset Injection
+        </div>
+        <div class="card-body">
+            <table class="table table-sm table-borderless mb-0">
+                <tr><td class="text-muted" style="width: 35%;">No Asset</td><td class="fw-bold" style="color: #0f766e;">: {{ asset.asset_tag }}</td></tr>
+                <tr><td class="text-muted">Nama Asset</td><td class="fw-bold">: {{ asset.name }}</td></tr>
+                <tr><td class="text-muted">Kategori</td><td>: {{ asset.category or '-' }}</td></tr>
+                <tr><td class="text-muted">Spek / Model</td><td>: {{ asset.model_spec or '-' }}</td></tr>
+                <tr><td class="text-muted">Maker</td><td>: {{ asset.maker or '-' }}</td></tr>
+                <tr><td class="text-muted">Lokasi</td><td>: {{ asset.location or '-' }}</td></tr>
+                <tr><td class="text-muted">Tanggal / PO</td><td>: {{ asset.purchase_date or '-' }}</td></tr>
+                <tr><td class="text-muted">Amount / Nilai</td><td class="fw-bold">: {{ "Rp {:,.0f}".format(asset.amount).replace(',', '.') if asset.amount and asset.amount > 0 else '-' }}</td></tr>
+                <tr><td class="text-muted">Status</td><td>: <span class="badge bg-{{ 'success' if asset.status == 'OK' else 'danger' }}">{{ asset.status }}</span></td></tr>
+                <tr><td class="text-muted">Remark</td><td>: {{ asset.notes or '-' }}</td></tr>
+            </table>
+        </div>
+    </div>
+</div>
+</body>
+</html>

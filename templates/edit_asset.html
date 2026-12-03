@@ -3,10 +3,10 @@
 {% block content %}
 <div class="card shadow-sm col-md-10 mx-auto">
     <div class="card-header bg-white fw-bold fs-5">
-        Edit Data Aset ({{ asset.asset_tag }})
+        Edit Aset: {{ asset.asset_tag }}
     </div>
     <div class="card-body">
-        <form action="/edit/{{ asset.id }}" method="POST">
+        <form action="{{ url_for('edit_asset', id=asset.id) }}" method="POST">
             <!-- 1. Informasi Utama -->
             <h6 class="fw-bold border-bottom pb-2 text-primary">Informasi Utama</h6>
             <div class="row g-3 mb-3">
@@ -18,27 +18,50 @@
                     <label class="form-label fw-semibold">Nama Perangkat *</label>
                     <input type="text" name="name" class="form-control" value="{{ asset.name }}" required>
                 </div>
+                
+                <!-- KATEGORI DENGAN EVENT LISTENER ONCHANGE -->
                 <div class="col-md-6">
                     <label class="form-label fw-semibold">Kategori *</label>
-                    <select name="category" class="form-select" required>
+                    <select name="category" id="categorySelect" class="form-select" required onchange="updateDynamicEditFields()">
+                        <option value="">-- Pilih Kategori --</option>
                         <option value="Laptop" {% if asset.category == 'Laptop' %}selected{% endif %}>Laptop</option>
                         <option value="Desktop PC" {% if asset.category == 'Desktop PC' %}selected{% endif %}>Desktop PC</option>
                         <option value="Mini PC" {% if asset.category == 'Mini PC' %}selected{% endif %}>Mini PC</option>
                         <option value="Tablet" {% if asset.category == 'Tablet' %}selected{% endif %}>Tablet</option>
                         <option value="Monitor" {% if asset.category == 'Monitor' %}selected{% endif %}>Monitor</option>
+                        <option value="TV / Smart TV" {% if asset.category == 'TV / Smart TV' %}selected{% endif %}>TV / Smart TV</option>
                         <option value="Printer" {% if asset.category == 'Printer' %}selected{% endif %}>Printer</option>
-                        <option value="Scaner Barcode" {% if asset.category == 'Scaner Barcode' %}selected{% endif %}>Scaner Barcode</option>
+                        <option value="Scanner Barcode" {% if asset.category == 'Scanner Barcode' %}selected{% endif %}>Scanner Barcode</option>
                         <option value="Scanner" {% if asset.category == 'Scanner' %}selected{% endif %}>Scanner</option>
-                        <option value="Mouse" {% if asset.category == 'Mouse' %}selected{% endif %}>Mouse</option>
-                        <option value="Keyboard" {% if asset.category == 'Keyboard' %}selected{% endif %}>Keyboard</option>
-                        <option value="Kabel" {% if asset.category == 'Kabel' %}selected{% endif %}>Kabel</option>
-                        <option value="Hadware Jaringan" {% if asset.category == 'Hadware Jaringan' %}selected{% endif %}>Hadware Jaringan</option>
+                        <option value="IP Camera / CCTV" {% if asset.category in ['IP Camera / CCTV', 'IP Camera', 'CCTV', 'Camera'] %}selected{% endif %}>IP Camera / CCTV</option>
+                        <option value="Mouse" {% if asset.category in ['Mouse', 'Aksesoris (Mouse)'] %}selected{% endif %}>Mouse</option>
+                        <option value="Keyboard" {% if asset.category in ['Keyboard', 'Aksesoris (Keyboard)'] %}selected{% endif %}>Keyboard</option>
+                        <option value="Kabel / Adaptor" {% if asset.category in ['Kabel / Adaptor', 'Kabel'] %}selected{% endif %}>Kabel / Adaptor</option>
+                        <option value="Network Device" {% if asset.category == 'Network Device' %}selected{% endif %}>Network Device</option>
+                        <option value="SSD" {% if asset.category == 'SSD' %}selected{% endif %}>SSD</option>
+                        <option value="HDD" {% if asset.category == 'HDD' %}selected{% endif %}>HDD</option>
+                        <option value="Aksesoris Lainnya" {% if asset.category == 'Aksesoris Lainnya' %}selected{% endif %}>Aksesoris Lainnya</option>
+
+                        <!-- Fallback jika ada nama kategori custom lainnya di DB -->
+                        {% if asset.category not in ['Laptop', 'Desktop PC', 'Mini PC', 'Tablet', 'Monitor', 'TV / Smart TV', 'Printer', 'Scanner Barcode', 'Scanner', 'IP Camera / CCTV', 'IP Camera', 'CCTV', 'Camera', 'Mouse', 'Aksesoris (Mouse)', 'Keyboard', 'Aksesoris (Keyboard)', 'Kabel / Adaptor', 'Kabel', 'Network Device', 'SSD', 'HDD', 'Aksesoris Lainnya'] and asset.category %}
+                            <option value="{{ asset.category }}" selected>{{ asset.category }}</option>
+                        {% endif %}
                     </select>
                 </div>
+
+                <!-- LOKASI / AREA -->
                 <div class="col-md-6">
-                    <label class="form-label fw-semibold">Serial Number</label>
-                    <input type="text" name="serial_number" class="form-control" value="{{ asset.serial_number or '' }}">
+                    <label class="form-label fw-semibold">Lokasi / Area</label>
+                    <input type="text" name="location" class="form-control" value="{{ asset.location or '' }}" placeholder="Contoh: Ruang Server, Line 2, Stock Room">
                 </div>
+
+                <!-- SERIAL NUMBER / IP MAC ADDRESS DINAMIS -->
+                <div class="col-md-6">
+                    <label class="form-label fw-semibold" id="serialLabel">Serial Number</label>
+                    <input type="text" name="serial_number" id="serialInput" class="form-control" value="{{ asset.serial_number or '' }}">
+                </div>
+                
+                <!-- STATUS -->
                 <div class="col-md-6">
                     <label class="form-label fw-semibold">Status *</label>
                     <select name="status" class="form-select" required>
@@ -46,16 +69,19 @@
                         <option value="In Use" {% if asset.status == 'In Use' %}selected{% endif %}>In Use</option>
                         <option value="Repair" {% if asset.status == 'Repair' %}selected{% endif %}>Repair</option>
                         <option value="Retired" {% if asset.status == 'Retired' %}selected{% endif %}>Retired</option>
+                        <option value="Damaged" {% if asset.status in ['Damaged', 'Broken', 'Rusak'] %}selected{% endif %}>Damaged / Rusak</option>
                     </select>
                 </div>
+
+                <!-- PENGGUNA / PENANGGUNG JAWAB DINAMIS -->
                 <div class="col-md-6">
-                    <label class="form-label fw-semibold">Pengguna (Karyawan)</label>
+                    <label class="form-label fw-semibold" id="userLabel">Pengguna (Karyawan)</label>
                     <select name="user_id" class="form-select">
-                        <option value="">-- Pilih Pengguna (Opsional) --</option>
+                        <option value="">-- Pilih Pengguna / Penanggung Jawab (Opsional) --</option>
                         {% for emp in employees %}
-                        <option value="{{ emp.id }}" {% if asset.current_user_id == emp.id %}selected{% endif %}>
-                            {{ emp.full_name }} ({{ emp.department }})
-                        </option>
+                            <option value="{{ emp.id }}" {% if asset.current_user_id == emp.id %}selected{% endif %}>
+                                {{ emp.full_name }} ({{ emp.department }})
+                            </option>
                         {% endfor %}
                     </select>
                 </div>
@@ -79,36 +105,71 @@
             </div>
 
             <!-- 3. Spesifikasi Perangkat -->
-            <h6 class="fw-bold border-bottom pb-2 mt-4 text-primary">Spesifikasi Perangkat</h6>
+            <h6 class="fw-bold border-bottom pb-2 mt-4 text-primary">Spesifikasi Perangkat (Untuk Kelayakan)</h6>
             <div class="row g-3 mb-3">
                 <div class="col-md-6">
                     <label class="form-label fw-semibold">Processor</label>
-                    <input type="text" name="processor" class="form-control" value="{{ asset.processor or '' }}" placeholder="e.g. Intel Core i5">
+                    <input type="text" name="processor" class="form-control" value="{{ asset.processor or '' }}">
                 </div>
+
+                <!-- RAM -->
                 <div class="col-md-6">
                     <label class="form-label fw-semibold">RAM</label>
                     <select name="ram" class="form-select">
-                        <option value="-" {% if asset.ram == '-' %}selected{% endif %}>-</option>
+                        <option value="-" {% if asset.ram == '-' or not asset.ram %}selected{% endif %}>-</option>
+                        <option value="2 GB" {% if asset.ram == '2 GB' %}selected{% endif %}>2 GB</option>
                         <option value="4 GB" {% if asset.ram == '4 GB' %}selected{% endif %}>4 GB</option>
                         <option value="8 GB" {% if asset.ram == '8 GB' %}selected{% endif %}>8 GB</option>
+                        <option value="12 GB" {% if asset.ram == '12 GB' %}selected{% endif %}>12 GB</option>
                         <option value="16 GB" {% if asset.ram == '16 GB' %}selected{% endif %}>16 GB</option>
+                        <option value="24 GB" {% if asset.ram == '24 GB' %}selected{% endif %}>24 GB</option>
                         <option value="32 GB" {% if asset.ram == '32 GB' %}selected{% endif %}>32 GB</option>
+                        <option value="64 GB" {% if asset.ram == '64 GB' %}selected{% endif %}>64 GB</option>
                     </select>
                 </div>
+
+                <!-- STORAGE -->
                 <div class="col-md-4">
-                    <label class="form-label fw-semibold">Penyimpanan (SSD/HDD)</label>
-                    <input type="text" name="storage" class="form-control" value="{{ asset.storage or '' }}">
+                    <label class="form-label fw-semibold">Penyimpanan (Storage)</label>
+                    <select name="storage" class="form-select">
+                        <option value="-" {% if asset.storage == '-' or not asset.storage %}selected{% endif %}>-</option>
+                        <option value="64 GB" {% if asset.storage == '64 GB' %}selected{% endif %}>64 GB</option>
+                        <option value="128 GB" {% if asset.storage == '128 GB' %}selected{% endif %}>128 GB</option>
+                        <option value="256 GB" {% if asset.storage == '256 GB' %}selected{% endif %}>256 GB</option>
+                        <option value="512 GB" {% if asset.storage == '512 GB' %}selected{% endif %}>512 GB</option>
+
+                        <!-- SSD -->
+                        <option value="128 GB SSD" {% if asset.storage == '128 GB SSD' %}selected{% endif %}>128 GB SSD</option>
+                        <option value="256 GB SSD" {% if asset.storage == '256 GB SSD' %}selected{% endif %}>256 GB SSD</option>
+                        <option value="512 GB SSD" {% if asset.storage == '512 GB SSD' %}selected{% endif %}>512 GB SSD</option>
+                        <option value="1 TB SSD" {% if asset.storage == '1 TB SSD' %}selected{% endif %}>1 TB SSD</option>
+
+                        <!-- HDD -->
+                        <option value="128 GB HDD" {% if asset.storage == '128 GB HDD' %}selected{% endif %}>128 GB HDD</option>
+                        <option value="256 GB HDD" {% if asset.storage == '256 GB HDD' %}selected{% endif %}>256 GB HDD</option>
+                        <option value="512 GB HDD" {% if asset.storage == '512 GB HDD' %}selected{% endif %}>512 GB HDD</option>
+                        <option value="1 TB HDD" {% if asset.storage == '1 TB HDD' %}selected{% endif %}>1 TB HDD</option>
+                        <option value="2 TB HDD" {% if asset.storage == '2 TB HDD' %}selected{% endif %}>2 TB HDD</option>
+
+                        {% if asset.storage not in ['-', '64 GB', '128 GB', '256 GB', '512 GB', '128 GB SSD', '256 GB SSD', '512 GB SSD', '1 TB SSD', '128 GB HDD', '256 GB HDD', '512 GB HDD', '1 TB HDD', '2 TB HDD'] and asset.storage %}
+                            <option value="{{ asset.storage }}" selected>{{ asset.storage }}</option>
+                        {% endif %}
+                    </select>
                 </div>
+
+                <!-- OS -->
                 <div class="col-md-4">
                     <label class="form-label fw-semibold">Sistem Operasi (OS)</label>
                     <select name="os" class="form-select">
-                        <option value="-" {% if asset.os == '-' %}selected{% endif %}>-</option>
+                        <option value="-" {% if asset.os == '-' or not asset.os %}selected{% endif %}>-</option>
+                        <option value="Windows 7" {% if asset.os == 'Windows 7' %}selected{% endif %}>Windows 7</option>
                         <option value="Windows 10" {% if asset.os == 'Windows 10' %}selected{% endif %}>Windows 10</option>
                         <option value="Windows 11" {% if asset.os == 'Windows 11' %}selected{% endif %}>Windows 11</option>
                         <option value="macOS" {% if asset.os == 'macOS' %}selected{% endif %}>macOS</option>
                         <option value="Linux" {% if asset.os == 'Linux' %}selected{% endif %}>Linux</option>
                     </select>
                 </div>
+
                 <div class="col-md-4">
                     <label class="form-label fw-semibold">Microsoft Office</label>
                     <input type="text" name="office" class="form-control" value="{{ asset.office or '' }}">
@@ -123,9 +184,38 @@
 
             <div class="d-flex justify-content-between">
                 <a href="/" class="btn btn-secondary">Batal</a>
-                <button type="submit" class="btn btn-warning">Simpan Perubahan</button>
+                <button type="submit" class="btn btn-warning fw-bold">Update Aset</button>
             </div>
         </form>
     </div>
 </div>
+
+<!-- SCRIPT PENGUBAH LABEL DINAMIS DENGAN AUTO-TRIGGER SAAT PAGE LOAD -->
+<script>
+    function updateDynamicEditFields() {
+        const categorySelect = document.getElementById('categorySelect');
+        const serialLabel = document.getElementById('serialLabel');
+        const serialInput = document.getElementById('serialInput');
+        const userLabel = document.getElementById('userLabel');
+
+        if (!categorySelect || !serialLabel || !serialInput) return;
+
+        const selectedVal = categorySelect.value.toLowerCase();
+
+        if (selectedVal.includes('cctv') || selectedVal.includes('camera')) {
+            serialLabel.innerText = "IP / MAC Address";
+            serialInput.placeholder = "Contoh: 192.168.1.100 / 00:1A:2B:3C:4D:5E";
+            if (userLabel) userLabel.innerText = "Penempatan / Penanggung Jawab";
+        } else {
+            serialLabel.innerText = "Serial Number";
+            serialInput.placeholder = "Masukkan Serial Number";
+            if (userLabel) userLabel.innerText = "Pengguna (Karyawan)";
+        }
+    }
+
+    // Jalankan otomatis saat halaman selesai dimuat
+    document.addEventListener("DOMContentLoaded", function() {
+        updateDynamicEditFields();
+    });
+</script>
 {% endblock %}

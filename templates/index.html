@@ -1,148 +1,390 @@
 {% extends 'base.html' %}
 
 {% block content %}
+<!-- DataTables Bootstrap 5 CSS -->
+<link rel="stylesheet" href="https://cdn.datatables.net/1.13.6/css/dataTables.bootstrap5.min.css">
+
+<style>
+    .stat-card {
+        border: none;
+        border-radius: 12px;
+        transition: transform 0.2s ease, box-shadow 0.2s ease;
+        position: relative;
+        overflow: hidden;
+    }
+    .stat-card:hover {
+        transform: translateY(-3px);
+        box-shadow: 0 8px 20px rgba(0, 0, 0, 0.14) !important;
+    }
+    .stat-card-primary {
+        background: linear-gradient(135deg, #1e3c72 0%, #2a5298 100%);
+        color: #ffffff;
+    }
+    .stat-card-success {
+        background: linear-gradient(135deg, #0f9b6c 0%, #10b981 100%);
+        color: #ffffff;
+    }
+    .stat-card-info {
+        background: linear-gradient(135deg, #0083b0 0%, #00b4db 100%);
+        color: #ffffff;
+    }
+    .stat-card-warning {
+        background: linear-gradient(135deg, #f59e0b 0%, #fbbf24 100%);
+        color: #1e293b;
+    }
+    .stat-card-danger {
+        background: linear-gradient(135deg, #cb2d3e 0%, #ef473a 100%);
+        color: #ffffff;
+    }
+    .stat-icon-bg {
+        position: absolute;
+        right: 14px;
+        top: 50%;
+        transform: translateY(-50%);
+        font-size: 2.6rem;
+        opacity: 0.18;
+        pointer-events: none;
+    }
+    .action-btn-group {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 4px;
+    }
+    .action-btn-group .btn {
+        padding: 0.26rem 0.52rem;
+        font-size: 0.76rem;
+        font-weight: 600;
+        border-radius: 6px;
+        white-space: nowrap;
+    }
+    .table-modern thead th {
+        background-color: #f1f5f9;
+        color: #334155;
+        font-weight: 700;
+        text-transform: uppercase;
+        font-size: 0.73rem;
+        letter-spacing: 0.5px;
+        border-bottom: 2px solid #cbd5e1;
+        padding-top: 0.75rem;
+        padding-bottom: 0.75rem;
+    }
+    .table-modern tbody td {
+        padding-top: 0.65rem;
+        padding-bottom: 0.65rem;
+        border-bottom: 1px solid #f1f5f9;
+        font-size: 0.87rem;
+    }
+    .table-modern tbody tr:hover {
+        background-color: #f8fafc;
+    }
+    .sn-pill {
+        font-family: 'Consolas', 'Monaco', monospace;
+        font-size: 0.78rem;
+        font-weight: 600;
+        background-color: #f8fafc;
+        color: #0f172a;
+        border: 1px solid #cbd5e1;
+        padding: 3px 8px;
+        border-radius: 6px;
+        display: inline-block;
+        letter-spacing: 0.3px;
+    }
+    .filter-toolbar {
+        background-color: #f8fafc;
+        border-bottom: 1px solid #e2e8f0;
+    }
+</style>
+
 <!-- HEADER DASHBOARD RESPONSIVE -->
 <div class="d-flex flex-column flex-sm-row justify-content-between align-items-sm-center gap-3 mb-4">
     <div>
-        <h2 class="mb-0 fw-bold fs-3">Dashboard Aset IT</h2>
+        <h2 class="mb-0 fw-bold fs-3 text-dark">💻 Dashboard Aset IT</h2>
         {% if selected_status %}
-            <small class="text-muted d-block mt-1">Status Filter: <strong>{{ selected_status }}</strong> (<a href="/" class="text-decoration-none">Reset</a>)</small>
+            <div class="mt-1">
+                <span class="badge bg-primary-subtle text-primary border border-primary-subtle px-2 py-1">
+                    Filter Aktif: {{ selected_status }}
+                </span>
+                <a href="/" class="text-decoration-none small ms-2 fw-semibold">✕ Reset Filter</a>
+            </div>
+        {% else %}
+            <small class="text-muted d-block mt-1">Kelola dan pantau seluruh inventaris perangkat IT PT Sangwan Dinasindo secara terpusat.</small>
         {% endif %}
     </div>
-  
 </div>
 
-<!-- KARTU RINGKASAN STATISTIK -->
+<!-- KARTU RINGKASAN STATISTIK (5 KARTU) -->
 <div class="row g-3 mb-4">
     <!-- Total Aset -->
-    <div class="col-12 col-sm-6 col-lg-3">
-        <div class="card bg-primary text-white shadow-sm border-0 h-100">
+    <div class="col-12 col-sm-6 col-md">
+        <div class="card stat-card stat-card-primary shadow-sm h-100">
             <div class="card-body p-3 d-flex flex-column justify-content-between">
-                <div class="d-flex justify-content-between align-items-center">
-                    <div>
-                        <small class="text-white-50 d-block">Total Aset</small>
-                        <h2 class="fw-bold mb-0 mt-1">{{ total }}</h2>
-                    </div>
-                    <div class="fs-1 opacity-25">📦</div>
+                <div>
+                    <small class="text-white-50 d-block fw-bold text-uppercase">Total Aset IT</small>
+                    <h2 class="fw-bold mb-0 mt-1">{{ total }} <span class="fs-6 fw-normal opacity-75">Unit</span></h2>
                 </div>
-                <hr class="my-2 opacity-25">
-                <a href="#" class="text-white text-decoration-none small fw-semibold" data-bs-toggle="modal" data-bs-target="#categoryModal">
-                    🔍 Lihat Detail Kategori &raquo;
-                </a>
+                <div class="stat-icon-bg">📦</div>
+                <div class="mt-2 pt-2 border-top border-white border-opacity-25">
+                    <a href="#" class="text-white text-decoration-none small fw-semibold d-flex justify-content-between align-items-center" data-bs-toggle="modal" data-bs-target="#categoryModal">
+                        <span>🔍 Detail Kategori</span>
+                        <span>&raquo;</span>
+                    </a>
+                </div>
             </div>
         </div>
     </div>
 
     <!-- In Use -->
-    <div class="col-12 col-sm-6 col-lg-3">
+    <div class="col-12 col-sm-6 col-md">
         <a href="/?status=In Use" class="text-decoration-none">
-            <div class="card bg-success text-white shadow-sm border-0 h-100 p-3">
-                <small class="text-white-50 d-block">In Use</small>
-                <h2 class="fw-bold mb-0 mt-1">{{ in_use }}</h2>
+            <div class="card stat-card stat-card-success shadow-sm h-100 p-3 d-flex flex-column justify-content-between">
+                <div>
+                    <small class="text-white-50 d-block fw-bold text-uppercase">In Use / Terpakai</small>
+                    <h2 class="fw-bold mb-0 mt-1">{{ in_use }} <span class="fs-6 fw-normal opacity-75">Unit</span></h2>
+                </div>
+                <div class="stat-icon-bg">✅</div>
+                <small class="text-white-50 mt-2">Klik untuk filter aktif</small>
             </div>
         </a>
     </div>
 
     <!-- Available -->
-    <div class="col-12 col-sm-6 col-lg-3">
+    <div class="col-12 col-sm-6 col-md">
         <a href="/?status=Available" class="text-decoration-none">
-            <div class="card bg-info text-white shadow-sm border-0 h-100 p-3">
-                <small class="text-white-50 d-block">Available</small>
-                <h2 class="fw-bold mb-0 mt-1">{{ available }}</h2>
+            <div class="card stat-card stat-card-info shadow-sm h-100 p-3 d-flex flex-column justify-content-between">
+                <div>
+                    <small class="text-white-50 d-block fw-bold text-uppercase">Available / Stok</small>
+                    <h2 class="fw-bold mb-0 mt-1">{{ available }} <span class="fs-6 fw-normal opacity-75">Unit</span></h2>
+                </div>
+                <div class="stat-icon-bg">🗄️</div>
+                <small class="text-white-50 mt-2">Siap didistribusikan</small>
             </div>
         </a>
     </div>
 
     <!-- Repair -->
-    <div class="col-12 col-sm-6 col-lg-3">
+    <div class="col-12 col-sm-6 col-md">
         <a href="/?status=Repair" class="text-decoration-none">
-            <div class="card bg-warning text-dark shadow-sm border-0 h-100 p-3">
-                <small class="text-dark-50 d-block">Repair</small>
-                <h2 class="fw-bold mb-0 mt-1">{{ repair }}</h2>
+            <div class="card stat-card stat-card-warning shadow-sm h-100 p-3 d-flex flex-column justify-content-between">
+                <div>
+                    <small class="opacity-75 d-block fw-bold text-uppercase">Repair / Servis</small>
+                    <h2 class="fw-bold mb-0 mt-1">{{ repair }} <span class="fs-6 fw-normal opacity-75">Unit</span></h2>
+                </div>
+                <div class="stat-icon-bg">🛠️</div>
+                <small class="opacity-75 mt-2">Dalam proses perbaikan</small>
+            </div>
+        </a>
+    </div>
+
+    <!-- Rusak / Damaged -->
+    <div class="col-12 col-sm-6 col-md">
+        <a href="/?status=Damaged" class="text-decoration-none">
+            <div class="card stat-card stat-card-danger shadow-sm h-100 p-3 d-flex flex-column justify-content-between">
+                <div>
+                    <small class="text-white-50 d-block fw-bold text-uppercase">Rusak / Damaged</small>
+                    <h2 class="fw-bold mb-0 mt-1">{{ damaged }} <span class="fs-6 fw-normal opacity-75">Unit</span></h2>
+                </div>
+                <div class="stat-icon-bg">⚠️</div>
+                <small class="text-white-50 mt-2">Perlu penggantian / scrap</small>
             </div>
         </a>
     </div>
 </div>
 
 <!-- TABEL DAFTAR ASET & FILTER -->
-<div class="card shadow-sm border-0">
-    <!-- HEADER KARTU: Judul di Kiri, Tombol Aksi di Pojok Kanan -->
-    <div class="card-header bg-white py-3 border-bottom d-flex flex-column flex-sm-row justify-content-between align-items-sm-center gap-2">
-        <h5 class="mb-0 fw-bold">Daftar Aset</h5>
-        <div class="d-flex gap-2">
-            <a href="/export/excel" class="btn btn-success btn-sm">📊 Ekspor Excel</a>
-            <a href="/add" class="btn btn-primary btn-sm">+ Tambah Aset</a>
+<div class="card shadow-sm border-0 rounded-3 overflow-hidden">
+    <!-- HEADER KARTU (Judul & Tombol Tambah/Export) -->
+    <div class="card-header bg-white py-3 px-4 border-bottom d-flex flex-column flex-sm-row justify-content-between align-items-sm-center gap-2">
+        <div>
+            <h5 class="mb-0 fw-bold text-dark">Daftar Inventaris Aset IT</h5>
+        </div>
+        
+        <div class="d-flex flex-wrap gap-2 align-items-center">
+            <!-- TOMBOL CETAK MASSAL LABEL IT -->
+            <a href="/assets/labels/batch" class="btn btn-warning btn-sm fw-bold shadow-sm">
+                🖨️ Cetak Massal Label IT (A4)
+            </a>
+
+            <!-- TOMBOL EKSPOR EXCEL -->
+            <a href="/export/excel" class="btn btn-outline-success btn-sm fw-bold">
+                📊 Ekspor Excel
+            </a>
+
+            {% if current_user.role in ['IT', 'Admin'] %}
+                <a href="/add" class="btn btn-primary btn-sm fw-bold shadow-sm">
+                    + Tambah Aset
+                </a>
+            {% else %}
+                <span class="badge bg-secondary p-2">👁️ Mode Lihat (Read-Only)</span>
+            {% endif %}
         </div>
     </div>
     
-    <!-- PENCARIAN & FILTER -->
-    <div class="p-3 bg-light border-bottom">
-        <div class="row g-2">
+    <!-- PENCARIAN & FILTER CUSTOM -->
+    <div class="p-3 px-4 filter-toolbar">
+        <div class="row g-2 align-items-center">
             <div class="col-12 col-md-5">
-                <input type="text" id="searchInput" class="form-control form-control-sm" placeholder="🔍 Cari tag, nama, pengguna..." onkeyup="filterTable()">
+                <div class="input-group input-group-sm">
+                    <span class="input-group-text bg-white border-end-0 text-muted">🔍</span>
+                    <input type="text" id="searchInput" class="form-control border-start-0 ps-0" placeholder="Cari tag aset, nama perangkat, SN / IP, lokasi, pengguna...">
+                </div>
             </div>
             <div class="col-6 col-md-3">
-                <select id="categoryFilter" class="form-select form-select-sm" onchange="filterTable()">
-                    <option value="">Semua Kategori</option>
+                <select id="categoryFilter" class="form-select form-select-sm">
+                    <option value="">📂 Semua Kategori</option>
+                    <option value="Laptop">Laptop</option>
+                    <option value="Desktop PC">Desktop PC</option>
+                    <option value="Mini PC">Mini PC</option>
+                    <option value="Tablet">Tablet</option>
+                    <option value="Monitor">Monitor</option>
+                    <option value="TV / Smart TV">TV / Smart TV</option>
+                    <option value="Printer">Printer</option>
+                    <option value="Scanner Barcode">Scanner Barcode</option>
+                    <option value="Scanner">Scanner</option>
+                    <option value="IP Camera / CCTV">IP Camera / CCTV</option>
+                    <option value="Mouse">Mouse</option>
+                    <option value="Keyboard">Keyboard</option>
+                    <option value="Network Device">Network Device</option>
+                    <option value="SSD">SSD</option>
+                    <option value="HDD">HDD</option>
+                    <option value="Aksesoris Lainnya">Aksesoris Lainnya</option>
                     {% for cat in category_counts.keys() %}
-                        <option value="{{ cat }}">{{ cat }}</option>
+                        {% if cat not in ['Laptop', 'Desktop PC', 'Mini PC', 'Tablet', 'Monitor', 'TV / Smart TV', 'Printer', 'Scanner Barcode', 'Scanner', 'IP Camera / CCTV', 'Mouse', 'Keyboard', 'Network Device', 'SSD', 'HDD', 'Aksesoris Lainnya'] %}
+                            <option value="{{ cat }}">{{ cat }}</option>
+                        {% endif %}
                     {% endfor %}
                 </select>
             </div>
             <div class="col-6 col-md-3">
-                <select id="statusFilter" class="form-select form-select-sm" onchange="filterTable()">
-                    <option value="">Semua Status</option>
+                <select id="statusFilter" class="form-select form-select-sm">
+                    <option value="">⚡ Semua Status</option>
                     <option value="In Use">In Use</option>
                     <option value="Available">Available</option>
                     <option value="Repair">Repair</option>
+                    <option value="Damaged">Damaged / Rusak</option>
+                    <option value="Retired">Retired</option>
                 </select>
             </div>
             <div class="col-12 col-md-1">
-                <button type="button" class="btn btn-sm btn-outline-secondary w-100" onclick="resetFilters()">Reset</button>
+                <button type="button" class="btn btn-sm btn-outline-secondary w-100 fw-semibold" id="resetBtn">Reset</button>
             </div>
         </div>
     </div>
 
-    <!-- TABEL MURNI (TANPA MODAL DI DALAMNYA) -->
-    <div class="card-body p-0">
+    <!-- TABEL DAFTAR ASET -->
+    <div class="card-body p-3 px-4">
         <div class="table-responsive">
-            <table class="table table-hover align-middle mb-0 text-nowrap">
-                <thead class="table-light">
+            <table id="assetTable" class="table table-hover table-modern align-middle mb-0 text-nowrap w-100">
+                <thead>
                     <tr>
                         <th class="ps-3">Tag Aset</th>
-                        <th>Nama</th>
+                        <th>Nama Perangkat</th>
                         <th>Kategori</th>
                         <th>Status</th>
-                        <th>Pengguna</th>
+                        <th>Pengguna / Departemen</th>
+                        <th>Lokasi / Area</th>
+                        <th>Serial Number / IP</th>
                         <th class="text-center">Aksi</th>
                     </tr>
                 </thead>
                 <tbody>
                     {% for asset in assets %}
                     <tr>
-                        <td class="ps-3 fw-bold">{{ asset.asset_tag }}</td>
-                        <td>{{ asset.name }}</td>
-                        <td><span class="badge bg-secondary">{{ asset.category }}</span></td>
+                        <!-- TAG ASET -->
+                        <td class="ps-3">
+                            <span class="fw-bold text-primary">{{ asset.asset_tag }}</span>
+                        </td>
+
+                        <!-- NAMA PERANGKAT -->
+                        <td class="fw-semibold text-dark">{{ asset.name }}</td>
+
+                        <!-- KATEGORI -->
+                        <td>
+                            <span class="badge bg-secondary-subtle text-dark border border-secondary-subtle rounded-pill px-2 py-1 fw-semibold">
+                                {{ asset.category }}
+                            </span>
+                        </td>
+
+                        <!-- STATUS -->
                         <td>
                             {% if asset.status == 'In Use' %}
-                                <span class="badge bg-success">In Use</span>
+                                <span class="badge bg-success-subtle text-success border border-success rounded-pill px-2 py-1">● In Use</span>
                             {% elif asset.status == 'Available' %}
-                                <span class="badge bg-info text-white">Available</span>
+                                <span class="badge bg-info-subtle text-info border border-info rounded-pill px-2 py-1">● Available</span>
+                            {% elif asset.status == 'Repair' %}
+                                <span class="badge bg-warning-subtle text-warning border border-warning rounded-pill px-2 py-1">● Repair</span>
+                            {% elif asset.status in ['Damaged', 'Broken', 'Rusak'] %}
+                                <span class="badge bg-danger-subtle text-danger border border-danger rounded-pill px-2 py-1">● Rusak</span>
                             {% else %}
-                                <span class="badge bg-warning text-dark">{{ asset.status }}</span>
+                                <span class="badge bg-secondary rounded-pill px-2 py-1">{{ asset.status }}</span>
                             {% endif %}
                         </td>
-                        <td>{{ asset.user_name or '-' }}</td>
-                        <td class="text-center py-2">
-                            <button type="button" class="btn btn-sm btn-primary" data-bs-toggle="modal" data-bs-target="#detailModal{{ asset.id }}">🔍 Detail</button>
-                            <a href="{{ url_for('asset_detail', id=asset.id) }}" class="btn btn-sm btn-info text-white">QR Code</a>
-                            <a href="{{ url_for('edit_asset', id=asset.id) }}" class="btn btn-sm btn-warning">Edit</a>
-                            <a href="{{ url_for('delete_asset', id=asset.id) }}" class="btn btn-sm btn-danger" onclick="return confirm('Hapus aset ini?')">Hapus</a>
+                        
+                        <!-- PENGGUNA & DEPARTEMEN -->
+                        <td>
+                            {% if 'cctv' in asset.category.lower() or 'camera' in asset.category.lower() %}
+                                <span class="text-muted small fw-bold">🛡️ Infrastructure</span>
+                            {% elif asset.user_name %}
+                                <span class="fw-bold text-dark">{{ asset.user_name }}</span>
+                                {% if asset.user_dept %}
+                                    <small class="text-muted d-block" style="font-size: 0.75rem;">{{ asset.user_dept }}</small>
+                                {% endif %}
+                            {% else %}
+                                <span class="text-muted">-</span>
+                            {% endif %}
                         </td>
-                    </tr>
-                    {% else %}
-                    <tr>
-                        <td colspan="6" class="text-center py-4 text-muted">Belum ada data aset.</td>
+
+                        <!-- LOKASI / AREA -->
+                        <td>
+                            {% if 'cctv' in asset.category.lower() or 'camera' in asset.category.lower() %}
+                                <span class="fw-semibold text-dark small">📍 {{ asset.location if asset.location and asset.location != '-' else 'Area Infrastructure' }}</span>
+                            {% elif asset.location and asset.location != '-' %}
+                                <span class="badge bg-light text-dark border fw-normal">📍 {{ asset.location }}</span>
+                            {% else %}
+                                <span class="text-muted">-</span>
+                            {% endif %}
+                        </td>
+
+                        <!-- SERIAL NUMBER / IP -->
+                        <td>
+                            {% if asset.serial_number and asset.serial_number != '-' %}
+                                <span class="sn-pill">{{ asset.serial_number }}</span>
+                            {% else %}
+                                <span class="text-muted">-</span>
+                            {% endif %}
+                        </td>
+                        
+                        <!-- KOLOM AKSI TABEL PER BARIS (SEJAJAR RAPI) -->
+                        <td class="text-center">
+                            <div class="action-btn-group">
+                                <button type="button" class="btn btn-outline-primary" data-bs-toggle="modal" data-bs-target="#detailModal{{ asset.id }}" title="Lihat Detail Spesifikasi">
+                                    🔍 Detail
+                                </button>
+                                
+                                {% if asset.status in ['In Use', 'Assigned'] or asset.user_name %}
+                                    <a href="/assets/bast/{{ asset.id }}" target="_blank" class="btn btn-outline-secondary" title="Cetak Berita Acara Serah Terima">
+                                        📄 BAST
+                                    </a>
+                                {% else %}
+                                    <button type="button" class="btn btn-outline-secondary opacity-25" disabled title="BAST hanya tersedia jika aset digunakan karyawan">
+                                        📄 BAST
+                                    </button>
+                                {% endif %}
+
+                                <a href="{{ url_for('asset_detail', id=asset.id) }}" target="_blank" class="btn btn-outline-info" title="Cetak / Scan QR Code">
+                                    📱 QR
+                                </a>
+                                
+                                {% if current_user.role in ['IT', 'Admin'] %}
+                                    <a href="{{ url_for('edit_asset', id=asset.id) }}" class="btn btn-warning text-dark" title="Edit Data Aset">
+                                        ✏️ Edit
+                                    </a>
+                                    <a href="{{ url_for('delete_asset', id=asset.id) }}" class="btn btn-danger" onclick="return confirm('Yakin ingin menghapus aset {{ asset.asset_tag }}?')" title="Hapus Aset">
+                                        🗑️
+                                    </a>
+                                {% endif %}
+                            </div>
+                        </td>
                     </tr>
                     {% endfor %}
                 </tbody>
@@ -160,7 +402,7 @@
     <div class="modal-dialog modal-dialog-centered">
         <div class="modal-content border-0 shadow">
             <div class="modal-header bg-primary text-white py-3">
-                <h5 class="modal-title fw-bold">📊 Total Aset per Kategori</h5>
+                <h5 class="modal-title fw-bold">📊 Total Aset IT per Kategori</h5>
                 <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
             </div>
             <div class="modal-body p-0">
@@ -182,7 +424,7 @@
     </div>
 </div>
 
-<!-- 2. PERULANGAN MODAL DETAIL ASET PER ITEM (DILUAR TABEL) -->
+<!-- 2. PERULANGAN MODAL DETAIL ASET PER ITEM -->
 {% for asset in assets %}
 <div class="modal fade" id="detailModal{{ asset.id }}" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog modal-lg modal-dialog-centered">
@@ -201,11 +443,25 @@
                                 <tr><td class="text-muted" style="width: 40%;">Tag Aset</td><td class="fw-bold">: <span class="badge bg-dark">{{ asset.asset_tag }}</span></td></tr>
                                 <tr><td class="text-muted">Nama Perangkat</td><td class="fw-bold">: {{ asset.name }}</td></tr>
                                 <tr><td class="text-muted">Kategori</td><td>: <span class="badge bg-secondary">{{ asset.category }}</span></td></tr>
-                                <tr><td class="text-muted">Serial Number</td><td class="fw-bold text-danger">: <code>{{ asset.serial_number or '-' }}</code></td></tr>
-                                <tr><td class="text-muted">Pengguna</td><td class="fw-bold">: {{ asset.user_name or 'Stock' }}</td></tr>
+                                <tr><td class="text-muted">Lokasi / Area</td><td class="fw-bold text-primary">: {{ asset.location or '-' }}</td></tr>
+                                <tr>
+                                    <td class="text-muted">
+                                        {% if 'cctv' in asset.category.lower() or 'camera' in asset.category.lower() %}
+                                            IP / MAC Address
+                                        {% else %}
+                                            Serial Number
+                                        {% endif %}
+                                    </td>
+                                    <td class="fw-bold text-danger">: <code>{{ asset.serial_number or '-' }}</code></td>
+                                </tr>
+                                <tr>
+                                    <td class="text-muted">Pengguna</td>
+                                    <td class="fw-bold">: {{ asset.user_name or 'Stock' }} {% if asset.user_dept %}({{ asset.user_dept }}){% endif %}</td>
+                                </tr>
                             </table>
                         </div>
                     </div>
+                    
                     <!-- Pembelian & Garansi -->
                     <div class="col-12 col-md-6">
                         <div class="p-3 bg-light rounded border h-100">
@@ -217,6 +473,7 @@
                             </table>
                         </div>
                     </div>
+
                     <!-- Spesifikasi -->
                     <div class="col-12">
                         <div class="p-3 bg-light rounded border">
@@ -232,8 +489,12 @@
                     </div>
                 </div>
             </div>
+            
+            <!-- FOOTER MODAL DETAIL -->
             <div class="modal-footer bg-light py-2">
-                <a href="{{ url_for('edit_asset', id=asset.id) }}" class="btn btn-warning btn-sm fw-bold">✏️ Edit Aset</a>
+                {% if current_user.role in ['IT', 'Admin'] %}
+                    <a href="{{ url_for('edit_asset', id=asset.id) }}" class="btn btn-warning btn-sm fw-bold">✏️ Edit Aset</a>
+                {% endif %}
                 <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Tutup</button>
             </div>
         </div>
@@ -241,35 +502,73 @@
 </div>
 {% endfor %}
 
-<!-- SCRIPT FILTER -->
+<!-- JQUERY & DATATABLES SCRIPT -->
+<script src="https://code.jquery.com/jquery-3.7.0.min.js"></script>
+<script src="https://cdn.datatables.net/1.13.6/js/jquery.dataTables.min.js"></script>
+<script src="https://cdn.datatables.net/1.13.6/js/dataTables.bootstrap5.min.js"></script>
+
 <script>
-function filterTable() {
-    let searchInput = document.getElementById("searchInput").value.toLowerCase();
-    let categoryFilter = document.getElementById("categoryFilter").value.toLowerCase();
-    let statusFilter = document.getElementById("statusFilter").value.toLowerCase();
-    let rows = document.querySelectorAll(".table tbody tr");
-
-    rows.forEach(row => {
-        if (row.cells.length < 5) return;
-        let tag = row.cells[0].textContent.toLowerCase();
-        let name = row.cells[1].textContent.toLowerCase();
-        let cat = row.cells[2].textContent.toLowerCase();
-        let status = row.cells[3].textContent.toLowerCase();
-        let user = row.cells[4].textContent.toLowerCase();
-
-        let matchSearch = tag.includes(searchInput) || name.includes(searchInput) || user.includes(searchInput);
-        let matchCat = categoryFilter === "" || cat.includes(categoryFilter);
-        let matchStatus = statusFilter === "" || status.includes(statusFilter);
-
-        row.style.display = (matchSearch && matchCat && matchStatus) ? "" : "none";
+$(document).ready(function() {
+    var table = $('#assetTable').DataTable({
+        "stateSave": true,
+        "pageLength": 10,
+        "lengthMenu": [10, 20, 50, 100],
+        "columnDefs": [
+            { "orderable": false, "targets": 7 }
+        ],
+        "dom": "<'row mb-2'<'col-sm-12 col-md-6'l><'col-sm-12 col-md-6'f>>" +
+               "<'row'<'col-sm-12'tr>>" +
+               "<'row mt-3'<'col-sm-12 col-md-5'i><'col-sm-12 col-md-7'p>>",
+        "language": {
+            "lengthMenu": "Tampilkan _MENU_ data",
+            "zeroRecords": "Data tidak ditemukan",
+            "info": "Menampilkan _START_ sampai _END_ dari _TOTAL_ aset",
+            "infoEmpty": "Menampilkan 0 data",
+            "infoFiltered": "(disaring dari total _MAX_ aset)",
+            "search": "Cari Cepat:",
+            "paginate": {
+                "first": "Pertama",
+                "last": "Terakhir",
+                "next": "Selanjutnya",
+                "previous": "Sebelumnya"
+            }
+        }
     });
-}
 
-function resetFilters() {
-    document.getElementById("searchInput").value = "";
-    document.getElementById("categoryFilter").value = "";
-    document.getElementById("statusFilter").value = "";
-    filterTable();
-}
+    $('.dataTables_filter').hide();
+
+    var state = table.state.loaded();
+    if (state) {
+        if (state.search && state.search.search) {
+            $('#searchInput').val(state.search.search);
+        }
+        if (state.columns[2] && state.columns[2].search.search) {
+            $('#categoryFilter').val(state.columns[2].search.search);
+        }
+        if (state.columns[3] && state.columns[3].search.search) {
+            $('#statusFilter').val(state.columns[3].search.search);
+        }
+    }
+
+    $('#searchInput').on('keyup change clear', function() {
+        table.search(this.value).draw();
+    });
+
+    $('#categoryFilter').on('change', function() {
+        table.column(2).search(this.value).draw();
+    });
+
+    $('#statusFilter').on('change', function() {
+        table.column(3).search(this.value).draw();
+    });
+
+    $('#resetBtn').on('click', function() {
+        $('#searchInput').val('');
+        $('#categoryFilter').val('');
+        $('#statusFilter').val('');
+        table.state.clear();
+        table.search('').columns().search('').draw();
+    });
+});
 </script>
 {% endblock %}

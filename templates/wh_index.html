@@ -1,0 +1,224 @@
+{% extends 'base.html' %}
+
+{% block content %}
+<!-- DataTables Bootstrap 5 CSS -->
+<link rel="stylesheet" href="https://cdn.datatables.net/1.13.6/css/dataTables.bootstrap5.min.css">
+<style>
+    div.dataTables_wrapper div.dataTables_filter {
+        display: none;
+    }
+    div.dataTables_wrapper div.dataTables_length select {
+        width: auto;
+        display: inline-block;
+    }
+    .page-item.active .page-link {
+        background-color: #6f42c1;
+        border-color: #6f42c1;
+        color: #fff;
+    }
+    .page-link {
+        color: #6f42c1;
+    }
+</style>
+
+<!-- HEADER -->
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
+    <div>
+        <h3 class="fw-bold mb-0">🏭 Dashboard Asset Warehouse (W/H)</h3>
+        <small class="text-muted">Control Rak, Box Container, & Peralatan Gudang PT. Sangwan Dinasindo.</small>
+    </div>
+
+    <div class="d-flex flex-wrap gap-2 align-items-center">
+        <a href="/wh/labels/batch" class="btn btn-sm fw-bold text-white shadow-sm" style="background-color: #6f42c1;">
+            🖨️ Cetak Label W/H (A4)
+        </a>
+        <a href="/wh/export" class="btn btn-outline-success btn-sm fw-bold">
+            📊 Export Excel
+        </a>
+        {% if current_user.role in ['WH', 'IT', 'Admin'] %}
+            <a href="/wh/add" class="btn btn-primary btn-sm fw-bold">+ Tambah Asset W/H</a>
+            <a href="/wh/import-page" class="btn btn-success btn-sm fw-bold">📥 Import Excel W/H</a>
+        {% else %}
+            <span class="badge bg-secondary p-2">👁️ Mode Lihat (Read-Only)</span>
+        {% endif %}
+    </div>
+</div>
+
+<!-- KARTU RINGKASAN STATUS (TEMA UNGU WAREHOUSE) -->
+<div class="row g-3 mb-4">
+    <div class="col-6 col-md-3">
+        <div class="card border-0 text-white shadow-sm rounded-3 h-100" style="background-color: #6f42c1;">
+            <div class="card-body">
+                <div class="small fw-bold text-uppercase opacity-75">Total Item W/H</div>
+                <h2 class="fw-bold mb-0 mt-1">{{ assets|length }}</h2>
+            </div>
+        </div>
+    </div>
+    <div class="col-6 col-md-3">
+        <div class="card border-0 bg-success text-white shadow-sm rounded-3 h-100">
+            <div class="card-body">
+                <div class="small fw-bold text-uppercase opacity-75">Kondisi OK / Pakai</div>
+                <h2 class="fw-bold mb-0 mt-1">
+                    {{ assets | selectattr('status', 'equalto', 'OK') | list | length }}
+                </h2>
+            </div>
+        </div>
+    </div>
+    <div class="col-6 col-md-3">
+        <div class="card border-0 bg-warning text-dark shadow-sm rounded-3 h-100">
+            <div class="card-body">
+                <div class="small fw-bold text-uppercase opacity-75">OFF / Repair</div>
+                <h2 class="fw-bold mb-0 mt-1">
+                    {{ assets | rejectattr('status', 'in', ['OK', 'NG']) | list | length }}
+                </h2>
+            </div>
+        </div>
+    </div>
+    <div class="col-6 col-md-3">
+        <div class="card border-0 bg-danger text-white shadow-sm rounded-3 h-100">
+            <div class="card-body">
+                <div class="small fw-bold text-uppercase opacity-75">Kondisi NG / Rusak</div>
+                <h2 class="fw-bold mb-0 mt-1">
+                    {{ assets | selectattr('status', 'equalto', 'NG') | list | length }}
+                </h2>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- TABEL DAFTAR ASSET WAREHOUSE -->
+<div class="card shadow-sm border-0 rounded-3">
+    <div class="card-header bg-white py-3 border-bottom d-flex justify-content-between align-items-center">
+        <h5 class="mb-0 fw-bold text-dark">Daftar Inventaris Asset Warehouse</h5>
+        <span class="badge text-white" style="background-color: #6f42c1;">Property of Warehouse</span>
+    </div>
+
+    <div class="card-body">
+        <!-- FILTER PENCARIAN CUSTOM -->
+        <div class="row g-2 mb-3">
+            <div class="col-md-5">
+                <input type="text" id="searchInput" class="form-control form-control-sm" placeholder="🔍 Cari Tag Aset, Nama Rak/Box, Dimensi, Maker, atau Remark...">
+            </div>
+            <div class="col-md-4">
+                <select id="catFilter" class="form-select form-select-sm">
+                    <option value="">-- Semua Kategori Warehouse --</option>
+                    {% set seen_cats = [] %}
+                    {% for a in assets %}
+                        {% if a.category and a.category not in seen_cats %}
+                            {% set _ = seen_cats.append(a.category) %}
+                            <option value="{{ a.category }}">{{ a.category }}</option>
+                        {% endif %}
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="col-md-3">
+                <select id="statusFilter" class="form-select form-select-sm">
+                    <option value="">-- Semua Status --</option>
+                    <option value="OK">OK</option>
+                    <option value="Repair">Repair</option>
+                    <option value="OFF">OFF</option>
+                    <option value="NG">NG</option>
+                </select>
+            </div>
+        </div>
+
+        <div class="table-responsive">
+            <table class="table table-hover align-middle small mb-0 w-100" id="whTable">
+                <thead class="table-light">
+                    <tr>
+                        <th>TAG ASET</th>
+                        <th>NAMA ITEM / RAK / BOX</th>
+                        <th>KATEGORI</th>
+                        <th>DIMENSI / S/N</th>
+                        <th class="text-center">UNIT / OK</th>
+                        <th>MAKER</th>
+                        <th>TGL / PO</th>
+                        <th class="text-center">STATUS</th>
+                        <th>REMARK</th>
+                        <th class="text-center">AKSI</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for a in assets %}
+                    <tr>
+                        <td class="fw-bold text-nowrap" style="color: #6f42c1;">{{ a.asset_tag }}</td>
+                        <td class="fw-semibold">{{ a.name }}</td>
+                        <td><span class="badge bg-secondary">{{ a.category or '-' }}</span></td>
+                        <td>{{ a.model_spec or a.serial_number or '-' }}</td>
+                        <td class="text-center">
+                            <span class="badge bg-light text-dark border fw-bold px-2 py-1">
+                                {{ a.ok_qty if a.ok_qty is defined and a.ok_qty is not none else (a.unit_qty or 1) }} / {{ a.total_qty if a.total_qty is defined and a.total_qty is not none else (a.unit_qty or 1) }}
+                            </span>
+                        </td>
+                        <td>{{ a.maker or '-' }}</td>
+                        <td class="text-nowrap">{{ a.purchase_date or '-' }}</td>
+                        <td class="text-center">
+                            {% if a.status == 'OK' %}
+                                <span class="badge bg-success">OK</span>
+                            {% elif a.status == 'NG' %}
+                                <span class="badge bg-danger">NG</span>
+                            {% else %}
+                                <span class="badge bg-warning text-dark">{{ a.status }}</span>
+                            {% endif %}
+                        </td>
+                        <td><small class="text-muted">{{ a.notes or '-' }}</small></td>
+                        <td class="text-center text-nowrap">
+                            <a href="/wh/asset/{{ a.id }}" class="btn btn-outline-primary btn-sm" title="Detail & Cetak QR">🔍 QR</a>
+                            {% if current_user.role in ['WH', 'IT', 'Admin'] %}
+                                <a href="/wh/edit/{{ a.id }}" class="btn btn-warning btn-sm" title="Edit">✏️</a>
+                                <a href="/wh/delete/{{ a.id }}" onclick="return confirm('Hapus asset Warehouse {{ a.asset_tag }}?')" class="btn btn-danger btn-sm" title="Hapus">🗑️</a>
+                            {% endif %}
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<!-- jQuery & DataTables JS -->
+<script src="https://code.jquery.com/jquery-3.7.0.min.js"></script>
+<script src="https://cdn.datatables.net/1.13.6/js/jquery.dataTables.min.js"></script>
+<script src="https://cdn.datatables.net/1.13.6/js/dataTables.bootstrap5.min.js"></script>
+
+<script>
+$(document).ready(function () {
+    const table = $('#whTable').DataTable({
+        pageLength: 10,
+        lengthMenu: [[10, 25, 50, 100, -1], [10, 25, 50, 100, "Semua"]],
+        order: [],
+        columnDefs: [
+            { orderable: false, targets: [9] }
+        ],
+        language: {
+            lengthMenu: "Tampilkan _MENU_ data",
+            zeroRecords: "Data Asset Warehouse tidak ditemukan",
+            info: "Menampilkan _START_ - _END_ dari _TOTAL_ item",
+            infoEmpty: "Belum ada data Asset Warehouse",
+            infoFiltered: "(disaring dari _MAX_ total item)",
+            paginate: {
+                first: "Awal",
+                last: "Akhir",
+                next: "Next ›",
+                previous: "‹ Prev"
+            }
+        }
+    });
+
+    $('#searchInput').on('keyup', function () {
+        table.search(this.value).draw();
+    });
+
+    $('#catFilter').on('change', function () {
+        const val = $.fn.dataTable.util.escapeRegex(this.value);
+        table.column(2).search(val ? '^' + val + '$' : '', true, false).draw();
+    });
+
+    $('#statusFilter').on('change', function () {
+        const val = $.fn.dataTable.util.escapeRegex(this.value);
+        table.column(7).search(val ? '^' + val + '$' : '', true, false).draw();
+    });
+});
+</script>
+{% endblock %}

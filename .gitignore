@@ -1,6 +1,12 @@
+venv/
 __pycache__/
 *.pyc
-instance/
-database.db
 .env
-venv/
+database.db
+*.db
+*.sqlite
+*.sqlite3
+*.xls
+*.xlsx
+*.csv
+start_app.bat1.txt

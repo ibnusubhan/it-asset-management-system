@@ -1,0 +1,577 @@
+{% extends 'base.html' %}
+
+{% block content %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+<style>
+    .card-gradient-primary {
+        background: linear-gradient(135deg, #1e3c72 0%, #2a5298 100%);
+        color: white;
+    }
+    .card-gradient-success {
+        background: linear-gradient(135deg, #11998e 0%, #38ef7d 100%);
+        color: white;
+    }
+    .card-gradient-info {
+        background: linear-gradient(135deg, #00b4db 0%, #0083b0 100%);
+        color: white;
+    }
+    .card-gradient-dms {
+        background: linear-gradient(135deg, #d35400 0%, #e67e22 100%);
+        color: white;
+    }
+    .card-gradient-warning {
+        background: linear-gradient(135deg, #f7971e 0%, #ffd200 100%);
+        color: white;
+    }
+    .card-gradient-danger {
+        background: linear-gradient(135deg, #cb2d3e 0%, #ef473a 100%);
+        color: white;
+    }
+    .analytics-card {
+        border: none;
+        border-radius: 12px;
+        transition: transform 0.2s ease, box-shadow 0.2s ease;
+    }
+    .analytics-card:hover {
+        transform: translateY(-3px);
+        box-shadow: 0 8px 20px rgba(0,0,0,0.12) !important;
+    }
+    .chart-box {
+        background: #ffffff;
+        border-radius: 12px;
+        border: 1px solid #eef2f5;
+    }
+</style>
+
+{% set total_repair = (stats_it.repair or 0) + (stats_ga.repair or 0) + (stats_dms.repair or 0) %}
+{% set total_damaged = (stats_it.damaged or 0) + (stats_ga.damaged or 0) + (stats_dms.ng_count or 0) %}
+
+<div class="container-fluid py-3">
+
+    <!-- HEADER DASHBOARD -->
+    <div class="d-flex flex-column flex-sm-row justify-content-between align-items-sm-center gap-3 mb-4">
+        <div>
+            <h2 class="fw-bold fs-3 mb-1">📊 Executive Analytics & Visualisasi</h2>
+            <p class="text-muted mb-0">Ringkasan eksekutif dan distribusi penggunaan aset IT, General Assets (GA) & Asset DMS secara real-time.</p>
+        </div>
+        <div class="d-flex align-items-center gap-2">
+            <!-- TOMBOL EKSPOR MASTER EXCEL GABUNGAN -->
+            <a href="/export/all-assets/excel" class="btn btn-success fw-bold btn-sm px-3 py-2 shadow-sm">
+                📊 Download Master Excel (IT + GA + DMS)
+            </a>
+            <span class="badge bg-light text-dark border px-3 py-2 fw-semibold">
+                🟢 Live Status Database
+            </span>
+        </div>
+    </div>
+
+    <!-- METRIC CARDS RINGKASAN KESELURUHAN (INTERAKTIF/BISA DIKLIK) -->
+    <div class="row g-3 mb-4">
+        <!-- TOTAL ASET IT -->
+        <div class="col-12 col-sm-6 col-xl">
+            <div class="card analytics-card card-gradient-primary p-3 shadow-sm h-100" style="cursor: pointer;" data-bs-toggle="modal" data-bs-target="#modalDetailIT">
+                <div class="d-flex justify-content-between align-items-center">
+                    <div>
+                        <small class="text-white-50 text-uppercase fw-bold">Total Aset IT</small>
+                        <h2 class="fw-bold mb-0 mt-1">{{ stats_it.total or 0 }} <span class="fs-6 fw-normal">Unit</span></h2>
+                    </div>
+                    <div class="fs-1 opacity-50">💻</div>
+                </div>
+                <div class="mt-2 small text-white-50 d-flex justify-content-between align-items-center">
+                    <span>Active: {{ stats_it.in_use or 0 }} | Stok: {{ stats_it.available or 0 }}</span>
+                    <span class="badge bg-white text-primary rounded-pill px-2 py-1">🔍 Detail »</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- TOTAL ASET GA -->
+        <div class="col-12 col-sm-6 col-xl">
+            <div class="card analytics-card card-gradient-info p-3 shadow-sm h-100" style="cursor: pointer;" data-bs-toggle="modal" data-bs-target="#modalDetailGA">
+                <div class="d-flex justify-content-between align-items-center">
+                    <div>
+                        <small class="text-white-50 text-uppercase fw-bold">Total General Assets</small>
+                        <h2 class="fw-bold mb-0 mt-1">{{ stats_ga.total or 0 }} <span class="fs-6 fw-normal">Unit</span></h2>
+                    </div>
+                    <div class="fs-1 opacity-50">🏢</div>
+                </div>
+                <div class="mt-2 small text-white-50 d-flex justify-content-between align-items-center">
+                    <span>Office, Furnitur, Vehicles</span>
+                    <span class="badge bg-white text-info rounded-pill px-2 py-1">🔍 Detail »</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- TOTAL ASSET DMS -->
+        <div class="col-12 col-sm-6 col-xl">
+            <div class="card analytics-card card-gradient-dms p-3 shadow-sm h-100" style="cursor: pointer;" data-bs-toggle="modal" data-bs-target="#modalDetailDMS">
+                <div class="d-flex justify-content-between align-items-center">
+                    <div>
+                        <small class="text-white-50 text-uppercase fw-bold">Total Asset DMS</small>
+                        <h2 class="fw-bold mb-0 mt-1">{{ stats_dms.total or 0 }} <span class="fs-6 fw-normal">Unit</span></h2>
+                    </div>
+                    <div class="fs-1 opacity-50">🏭</div>
+                </div>
+                <div class="mt-2 small text-white-50 d-flex justify-content-between align-items-center">
+                    <span>OK: {{ stats_dms.ok_count or 0 }} | NG: {{ stats_dms.ng_count or 0 }}</span>
+                    <span class="badge bg-white text-dark rounded-pill px-2 py-1">🔍 Detail »</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- PERBAIKAN / MAINTENANCE -->
+        <div class="col-12 col-sm-6 col-xl">
+            <div class="card analytics-card card-gradient-warning p-3 shadow-sm h-100" style="cursor: pointer;" data-bs-toggle="modal" data-bs-target="#modalDetailRepair">
+                <div class="d-flex justify-content-between align-items-center">
+                    <div>
+                        <small class="text-white-50 text-uppercase fw-bold">Total Perbaikan (Repair)</small>
+                        <h2 class="fw-bold mb-0 mt-1">{{ total_repair }} <span class="fs-6 fw-normal">Unit</span></h2>
+                    </div>
+                    <div class="fs-1 opacity-50">🛠️</div>
+                </div>
+                <div class="mt-2 small text-white-50 d-flex justify-content-between align-items-center">
+                    <span>IT: {{ stats_it.repair or 0 }} | GA: {{ stats_ga.repair or 0 }} | DMS: {{ stats_dms.repair or 0 }}</span>
+                    <span class="badge bg-white text-dark rounded-pill px-2 py-1">🔍 Detail »</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- RUSAK / DAMAGED -->
+        <div class="col-12 col-sm-6 col-xl">
+            <div class="card analytics-card card-gradient-danger p-3 shadow-sm h-100" style="cursor: pointer;" data-bs-toggle="modal" data-bs-target="#modalDetailDamaged">
+                <div class="d-flex justify-content-between align-items-center">
+                    <div>
+                        <small class="text-white-50 text-uppercase fw-bold">Total Rusak (Damaged)</small>
+                        <h2 class="fw-bold mb-0 mt-1">{{ total_damaged }} <span class="fs-6 fw-normal">Unit</span></h2>
+                    </div>
+                    <div class="fs-1 opacity-50">⚠️</div>
+                </div>
+                <div class="mt-2 small text-white-50 d-flex justify-content-between align-items-center">
+                    <span>IT: {{ stats_it.damaged or 0 }} | GA: {{ stats_ga.damaged or 0 }} | DMS: {{ stats_dms.ng_count or 0 }}</span>
+                    <span class="badge bg-white text-danger rounded-pill px-2 py-1">🔍 Detail »</span>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ROW CHARTS ASET IT & DEPARTEMEN -->
+    <div class="row g-4 mb-4">
+        <!-- BAR CHART: DISTRIBUSI PER DEPARTEMEN -->
+        <div class="col-12 col-lg-7">
+            <div class="chart-box p-4 shadow-sm h-100">
+                <div class="d-flex justify-content-between align-items-center mb-3">
+                    <h5 class="fw-bold m-0 text-dark">🏢 Distribusi Aset IT per Departemen</h5>
+                    <span class="badge bg-light text-secondary">Top Departments</span>
+                </div>
+                <div style="position: relative; height: 320px;">
+                    <canvas id="deptChart"></canvas>
+                </div>
+            </div>
+        </div>
+
+        <!-- DOUGHNUT CHART: KOMPOSISI KATEGORI IT -->
+        <div class="col-12 col-lg-5">
+            <div class="chart-box p-4 shadow-sm h-100">
+                <div class="d-flex justify-content-between align-items-center mb-3">
+                    <h5 class="fw-bold m-0 text-dark">💻 Komposisi Kategori Perangkat IT</h5>
+                </div>
+                <div style="position: relative; height: 320px;" class="d-flex align-items-center justify-content-center">
+                    <canvas id="categoryChart"></canvas>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ROW CHARTS LOKASI GA, KATEGORI DMS & KONDISI ASET TOTAL -->
+    <div class="row g-4 mb-4">
+        <!-- BAR CHART: SEBARAN LOKASI GENERAL ASSETS -->
+        <div class="col-12 col-lg-4">
+            <div class="chart-box p-4 shadow-sm h-100">
+                <div class="d-flex justify-content-between align-items-center mb-3">
+                    <h5 class="fw-bold m-0 text-dark fs-6">📍 Sebaran Area & Lokasi Utama GA</h5>
+                </div>
+                <div style="position: relative; height: 280px;">
+                    <canvas id="gaLocationChart"></canvas>
+                </div>
+            </div>
+        </div>
+
+        <!-- DOUGHNUT CHART: KOMPOSISI KATEGORI DMS -->
+        <div class="col-12 col-lg-4">
+            <div class="chart-box p-4 shadow-sm h-100">
+                <div class="d-flex justify-content-between align-items-center mb-3">
+                    <h5 class="fw-bold m-0 text-dark fs-6">🏭 Komposisi Kategori Asset DMS</h5>
+                </div>
+                <div style="position: relative; height: 280px;" class="d-flex align-items-center justify-content-center">
+                    <canvas id="dmsCategoryChart"></canvas>
+                </div>
+            </div>
+        </div>
+
+        <!-- PIE CHART: PERBANDINGAN STATUS KESEHATAN ASET -->
+        <div class="col-12 col-lg-4">
+            <div class="chart-box p-4 shadow-sm h-100">
+                <div class="d-flex justify-content-between align-items-center mb-3">
+                    <h5 class="fw-bold m-0 text-dark fs-6">🩺 Status Kesehatan Total (IT+GA+DMS)</h5>
+                </div>
+                <div style="position: relative; height: 280px;" class="d-flex align-items-center justify-content-center">
+                    <canvas id="healthStatusChart"></canvas>
+                </div>
+            </div>
+        </div>
+    </div>
+
+</div>
+
+<!-- =================================================== -->
+<!-- MODAL DETAIL POP-UP UNTUK MASING-MASING KARTU METRIK -->
+<!-- =================================================== -->
+
+<!-- MODAL 1: DETAIL ASET IT -->
+<div class="modal fade" id="modalDetailIT" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border-0 shadow">
+            <div class="modal-header bg-primary text-white">
+                <h5 class="modal-title fw-bold">💻 Rincian Ringkasan Aset IT</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body p-3">
+                <div class="list-group list-group-flush">
+                    <div class="list-group-item d-flex justify-content-between align-items-center">
+                        <span>Status Active / In Use</span>
+                        <span class="badge bg-success rounded-pill fs-6">{{ stats_it.in_use or 0 }} Unit</span>
+                    </div>
+                    <div class="list-group-item d-flex justify-content-between align-items-center">
+                        <span>Status Stok / Available</span>
+                        <span class="badge bg-info text-white rounded-pill fs-6">{{ stats_it.available or 0 }} Unit</span>
+                    </div>
+                    <div class="list-group-item d-flex justify-content-between align-items-center">
+                        <span>Dalam Perbaikan / Repair</span>
+                        <span class="badge bg-warning text-dark rounded-pill fs-6">{{ stats_it.repair or 0 }} Unit</span>
+                    </div>
+                    <div class="list-group-item d-flex justify-content-between align-items-center">
+                        <span>Kondisi Rusak / Damaged</span>
+                        <span class="badge bg-danger rounded-pill fs-6">{{ stats_it.damaged or 0 }} Unit</span>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer bg-light p-2">
+                <a href="/" class="btn btn-primary btn-sm fw-bold">Buka Dashboard Aset IT »</a>
+                <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Tutup</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- MODAL 2: DETAIL GENERAL ASSETS -->
+<div class="modal fade" id="modalDetailGA" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border-0 shadow">
+            <div class="modal-header bg-info text-white">
+                <h5 class="modal-title fw-bold">🏢 Rincian Ringkasan General Assets (GA)</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body p-3">
+                <div class="list-group list-group-flush">
+                    <div class="list-group-item d-flex justify-content-between align-items-center">
+                        <span>Status Active / In Use</span>
+                        <span class="badge bg-success rounded-pill fs-6">{{ stats_ga.in_use or 0 }} Unit</span>
+                    </div>
+                    <div class="list-group-item d-flex justify-content-between align-items-center">
+                        <span>Status Stok / Available</span>
+                        <span class="badge bg-info text-white rounded-pill fs-6">{{ stats_ga.available or 0 }} Unit</span>
+                    </div>
+                    <div class="list-group-item d-flex justify-content-between align-items-center">
+                        <span>Dalam Perbaikan / Repair</span>
+                        <span class="badge bg-warning text-dark rounded-pill fs-6">{{ stats_ga.repair or 0 }} Unit</span>
+                    </div>
+                    <div class="list-group-item d-flex justify-content-between align-items-center">
+                        <span>Kondisi Rusak / Damaged</span>
+                        <span class="badge bg-danger rounded-pill fs-6">{{ stats_ga.damaged or 0 }} Unit</span>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer bg-light p-2">
+                <a href="/ga" class="btn btn-info text-white btn-sm fw-bold">Buka Dashboard Aset GA »</a>
+                <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Tutup</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- MODAL 2B: DETAIL ASSET DMS -->
+<div class="modal fade" id="modalDetailDMS" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border-0 shadow">
+            <div class="modal-header text-white" style="background-color: #d35400;">
+                <h5 class="modal-title fw-bold">🏭 Rincian Ringkasan Asset DMS</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body p-3">
+                <div class="list-group list-group-flush">
+                    <div class="list-group-item d-flex justify-content-between align-items-center">
+                        <span>Status OK / Pakai</span>
+                        <span class="badge bg-success rounded-pill fs-6">{{ stats_dms.ok_count or 0 }} Unit</span>
+                    </div>
+                    <div class="list-group-item d-flex justify-content-between align-items-center">
+                        <span>Status OFF / Stand-by</span>
+                        <span class="badge bg-secondary rounded-pill fs-6">{{ stats_dms.off_count or 0 }} Unit</span>
+                    </div>
+                    <div class="list-group-item d-flex justify-content-between align-items-center">
+                        <span>Dalam Perbaikan / Repair</span>
+                        <span class="badge bg-warning text-dark rounded-pill fs-6">{{ stats_dms.repair or 0 }} Unit</span>
+                    </div>
+                    <div class="list-group-item d-flex justify-content-between align-items-center">
+                        <span>Kondisi Rusak / NG</span>
+                        <span class="badge bg-danger rounded-pill fs-6">{{ stats_dms.ng_count or 0 }} Unit</span>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer bg-light p-2">
+                <a href="/dms" class="btn text-white btn-sm fw-bold" style="background-color: #d35400;">Buka Dashboard Asset DMS »</a>
+                <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Tutup</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- MODAL 3: DETAIL ASET PERBAIKAN -->
+<div class="modal fade" id="modalDetailRepair" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border-0 shadow">
+            <div class="modal-header bg-warning text-dark">
+                <h5 class="modal-title fw-bold">🛠️ Rincian Aset Dalam Perbaikan (Repair)</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body p-3">
+                <div class="p-3 bg-light rounded border mb-2">
+                    <div class="d-flex justify-content-between align-items-center mb-2">
+                        <span class="fw-bold text-dark">Perangkat IT (Servis/Repair)</span>
+                        <span class="badge bg-warning text-dark fw-bold">{{ stats_it.repair or 0 }} Unit</span>
+                    </div>
+                    <a href="/?status=Repair" class="btn btn-sm btn-outline-dark w-100">Lihat Daftar Aset IT Repair »</a>
+                </div>
+                <div class="p-3 bg-light rounded border mb-2">
+                    <div class="d-flex justify-content-between align-items-center mb-2">
+                        <span class="fw-bold text-dark">General Assets (Servis/Repair)</span>
+                        <span class="badge bg-warning text-dark fw-bold">{{ stats_ga.repair or 0 }} Unit</span>
+                    </div>
+                    <a href="/ga?status=Repair" class="btn btn-sm btn-outline-dark w-100">Lihat Daftar GA Repair »</a>
+                </div>
+                <div class="p-3 bg-light rounded border">
+                    <div class="d-flex justify-content-between align-items-center mb-2">
+                        <span class="fw-bold text-dark">Asset DMS (Servis/Repair)</span>
+                        <span class="badge bg-warning text-dark fw-bold">{{ stats_dms.repair or 0 }} Unit</span>
+                    </div>
+                    <a href="/dms" class="btn btn-sm btn-outline-dark w-100">Lihat Daftar Asset DMS »</a>
+                </div>
+            </div>
+            <div class="modal-footer bg-light p-2">
+                <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Tutup</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- MODAL 4: DETAIL ASET RUSAK -->
+<div class="modal fade" id="modalDetailDamaged" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border-0 shadow">
+            <div class="modal-header bg-danger text-white">
+                <h5 class="modal-title fw-bold">⚠️ Rincian Aset Rusak (Damaged / NG)</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body p-3">
+                <div class="p-3 bg-light rounded border mb-2">
+                    <div class="d-flex justify-content-between align-items-center mb-2">
+                        <span class="fw-bold text-dark">Perangkat IT Rusak</span>
+                        <span class="badge bg-danger fw-bold">{{ stats_it.damaged or 0 }} Unit</span>
+                    </div>
+                    <a href="/?status=Damaged" class="btn btn-sm btn-outline-danger w-100">Lihat Daftar Aset IT Rusak »</a>
+                </div>
+                <div class="p-3 bg-light rounded border mb-2">
+                    <div class="d-flex justify-content-between align-items-center mb-2">
+                        <span class="fw-bold text-dark">General Assets Rusak</span>
+                        <span class="badge bg-danger fw-bold">{{ stats_ga.damaged or 0 }} Unit</span>
+                    </div>
+                    <a href="/ga?status=Damaged" class="btn btn-sm btn-outline-danger w-100">Lihat Daftar GA Rusak »</a>
+                </div>
+                <div class="p-3 bg-light rounded border">
+                    <div class="d-flex justify-content-between align-items-center mb-2">
+                        <span class="fw-bold text-dark">Asset DMS Rusak (NG)</span>
+                        <span class="badge bg-danger fw-bold">{{ stats_dms.ng_count or 0 }} Unit</span>
+                    </div>
+                    <a href="/dms" class="btn btn-sm btn-outline-danger w-100">Lihat Daftar Asset DMS »</a>
+                </div>
+            </div>
+            <div class="modal-footer bg-light p-2">
+                <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Tutup</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- PENYIMPANAN DATA DARI FLASK (BEBAS ERROR LINTER VS CODE) -->
+<div id="analytics-data"
+     data-it-cat-labels='{{ it_cat_labels | safe }}'
+     data-it-cat-data='{{ it_cat_data | safe }}'
+     data-dept-labels='{{ dept_labels | safe }}'
+     data-dept-data='{{ dept_data | safe }}'
+     data-ga-loc-labels='{{ ga_loc_labels | safe }}'
+     data-ga-loc-data='{{ ga_loc_data | safe }}'
+     data-dms-cat-labels='{{ dms_cat_labels | safe }}'
+     data-dms-cat-data='{{ dms_cat_data | safe }}'
+     data-total-in-use="{{ (stats_it.in_use or 0) + (stats_ga.in_use or 0) + (stats_dms.ok_count or 0) }}"
+     data-total-available="{{ (stats_it.available or 0) + (stats_ga.available or 0) + (stats_dms.off_count or 0) }}"
+     data-total-repair="{{ total_repair }}"
+     data-total-damaged="{{ total_damaged }}">
+</div>
+
+<!-- SCRIPT CHART.JS CONFIGURATION (MURNI JAVASCRIPT) -->
+<script>
+    const dataEl = document.getElementById('analytics-data');
+
+    const itCatLabels = JSON.parse(dataEl.dataset.itCatLabels || '[]');
+    const itCatData = JSON.parse(dataEl.dataset.itCatData || '[]');
+
+    const deptLabels = JSON.parse(dataEl.dataset.deptLabels || '[]');
+    const deptData = JSON.parse(dataEl.dataset.deptData || '[]');
+
+    const gaLocLabels = JSON.parse(dataEl.dataset.gaLocLabels || '[]');
+    const gaLocData = JSON.parse(dataEl.dataset.gaLocData || '[]');
+
+    const dmsCatLabels = JSON.parse(dataEl.dataset.dmsCatLabels || '[]');
+    const dmsCatData = JSON.parse(dataEl.dataset.dmsCatData || '[]');
+
+    const totalInUse = Number(dataEl.dataset.totalInUse || 0);
+    const totalAvailable = Number(dataEl.dataset.totalAvailable || 0);
+    const totalRepair = Number(dataEl.dataset.totalRepair || 0);
+    const totalDamaged = Number(dataEl.dataset.totalDamaged || 0);
+
+    // Palet Warna Modern
+    const modernColors = [
+        '#2563eb', '#10b981', '#f59e0b', '#ef4444', '#8b5cf6',
+        '#06b6d4', '#ec4899', '#64748b', '#3b82f6', '#14b8a6'
+    ];
+
+    const dmsColors = [
+        '#e67e22', '#2980b9', '#27ae60', '#8e44ad', '#f1c40f', '#16a085'
+    ];
+
+    // 1. Chart Distribusi per Departemen
+    new Chart(document.getElementById('deptChart'), {
+        type: 'bar',
+        data: {
+            labels: deptLabels,
+            datasets: [{
+                label: 'Jumlah Aset IT',
+                data: deptData,
+                backgroundColor: '#3b82f6',
+                borderRadius: 6,
+                maxBarThickness: 32
+            }]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: {
+                legend: { display: false }
+            },
+            scales: {
+                x: { grid: { display: false }, ticks: { font: { size: 11 } } },
+                y: { grid: { color: '#f1f5f9' }, beginAtZero: true }
+            }
+        }
+    });
+
+    // 2. Chart Komposisi Kategori IT
+    new Chart(document.getElementById('categoryChart'), {
+        type: 'doughnut',
+        data: {
+            labels: itCatLabels,
+            datasets: [{
+                data: itCatData,
+                backgroundColor: modernColors,
+                borderWidth: 2,
+                borderColor: '#ffffff'
+            }]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: {
+                legend: { position: 'bottom', labels: { boxWidth: 12, font: { size: 11 } } }
+            },
+            cutout: '65%'
+        }
+    });
+
+    // 3. Chart Sebaran Lokasi GA
+    new Chart(document.getElementById('gaLocationChart'), {
+        type: 'bar',
+        data: {
+            labels: gaLocLabels,
+            datasets: [{
+                label: 'Jumlah Aset GA',
+                data: gaLocData,
+                backgroundColor: '#10b981',
+                borderRadius: 6,
+                maxBarThickness: 32
+            }]
+        },
+        options: {
+            indexAxis: 'y',
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: { legend: { display: false } },
+            scales: {
+                x: { grid: { color: '#f1f5f9' }, beginAtZero: true },
+                y: { grid: { display: false } }
+            }
+        }
+    });
+
+    // 4. Chart Komposisi Kategori Asset DMS
+    new Chart(document.getElementById('dmsCategoryChart'), {
+        type: 'doughnut',
+        data: {
+            labels: dmsCatLabels,
+            datasets: [{
+                data: dmsCatData,
+                backgroundColor: dmsColors,
+                borderWidth: 2,
+                borderColor: '#ffffff'
+            }]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: {
+                legend: { position: 'bottom', labels: { boxWidth: 12, font: { size: 11 } } }
+            },
+            cutout: '65%'
+        }
+    });
+
+    // 5. Chart Kesehatan Status Inventaris Keseluruhan (IT + GA + DMS)
+    new Chart(document.getElementById('healthStatusChart'), {
+        type: 'pie',
+        data: {
+            labels: ['In Use / OK', 'Available / OFF', 'Maintenance / Repair', 'Damaged / NG'],
+            datasets: [{
+                data: [totalInUse, totalAvailable, totalRepair, totalDamaged],
+                backgroundColor: ['#10b981', '#06b6d4', '#f59e0b', '#ef4444'],
+                borderWidth: 2,
+                borderColor: '#ffffff'
+            }]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: {
+                legend: { position: 'bottom', labels: { boxWidth: 12, font: { size: 11 } } }
+            }
+        }
+    });
+</script>
+{% endblock %}

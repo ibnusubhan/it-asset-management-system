@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Label Aset GA - {{ asset.asset_tag }}</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <style>
+        body {
+            background-color: #f8f9fa;
+            font-family: Arial, Helvetica, sans-serif;
+        }
+
+        /* CARD LABEL GA (PRESISI TAMPILAN EXCEL) */
+        .ga-label-card {
+            width: 90mm;
+            border: 2px solid #000;
+            background-color: #ffffff;
+            box-sizing: border-box;
+            margin: 20px auto;
+            font-size: 8.5pt;
+        }
+
+        /* HEADER HIJAU PERUSAHAAN */
+        .ga-label-header {
+            background-color: #009944 !important;
+            color: #ffffff;
+            display: flex;
+            align-items: center;
+            border-bottom: 2px solid #000;
+            padding: 4px 8px;
+            -webkit-print-color-adjust: exact;
+            print-color-adjust: exact;
+        }
+
+        .ga-logo-box {
+            width: 28px;
+            height: 28px;
+            background-color: #fff;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin-right: 8px;
+            flex-shrink: 0;
+            border: 1px solid #000;
+        }
+
+        .ga-header-title {
+            font-weight: bold;
+            font-size: 7.5pt;
+            line-height: 1.2;
+            text-transform: uppercase;
+            letter-spacing: 0.3px;
+        }
+
+        /* TABEL DATA ASET */
+        .ga-label-table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+
+        .ga-label-table td {
+            border-bottom: 1px solid #000;
+            padding: 3px 8px;
+            vertical-align: middle;
+            color: #000;
+            font-weight: 600;
+        }
+
+        .ga-label-table tr:last-child td {
+            border-bottom: none;
+        }
+
+        .ga-label-table td.label-key {
+            width: 30%;
+            border-right: 1px solid #000;
+            white-space: nowrap;
+            background-color: #ffffff;
+        }
+
+        .ga-label-table td.label-val {
+            width: 70%;
+            word-break: break-word;
+        }
+
+        /* PENGATURAN HANYA CETAK LABEL */
+        @media print {
+            @page {
+                size: auto;
+                margin: 0 !important;
+            }
+
+            html, body {
+                background: #fff;
+                margin: 0 !important;
+                padding: 0 !important;
+            }
+
+            .no-print {
+                display: none !important;
+            }
+
+            .ga-label-card {
+                position: absolute;
+                top: 5mm;
+                left: 5mm;
+                margin: 0 !important;
+                page-break-after: always;
+            }
+        }
+    </style>
+</head>
+<body class="py-4">
+
+<div class="container no-print mb-4 text-center">
+    {% if current_user.is_authenticated %}
+        <a href="/ga" class="btn btn-outline-secondary btn-sm me-2">← Kembali ke Dashboard GA</a>
+    {% endif %}
+    <button onclick="window.print()" class="btn btn-success btn-sm fw-bold">🖨️ Cetak Label GA Ini</button>
+</div>
+
+<!-- KARTU LABEL ASET GA SATUAN -->
+<div class="ga-label-card">
+    <div class="ga-label-header">
+        <div class="ga-logo-box">
+            <span class="fw-bold text-danger fs-6">W</span>
+        </div>
+        <div class="ga-header-title">
+            PT. SANGWAN DINASINDO<br>Asset GA
+        </div>
+    </div>
+
+   <table class="ga-label-table">
+        <tr>
+            <td class="label-key">Nama Asset</td>
+            <td class="label-val">: {{ asset.name }}</td>
+            <!-- KOLOM QR CODE DI SEBELAH KANAN -->
+            <td rowspan="5" style="width: 24mm; text-align: center; vertical-align: middle; border-left: 1px solid #000; padding: 3px; background: #fff;">
+                {% if qr_code %}
+                    <img src="data:image/png;base64,{{ qr_code }}" alt="QR Code" style="width: 20mm; height: 20mm; display: block; margin: 0 auto;">
+                    <div style="font-size: 6pt; font-weight: bold; margin-top: 2px;">{{ asset.asset_tag }}</div>
+                {% endif %}
+            </td>
+        </tr>
+        <tr>
+            <td class="label-key">Date Purch</td>
+            <td class="label-val">: {{ asset.purchase_date or '-' }}</td>
+        </tr>
+        <tr>
+            <td class="label-key">No Asset</td>
+            <td class="label-val">: {{ asset.asset_tag }}</td>
+        </tr>
+        <tr>
+            <td class="label-key">Lokasi</td>
+            <td class="label-val">: {{ asset.location or '-' }}</td>
+        </tr>
+        <tr>
+            <td class="label-key">Up date</td>
+            <td class="label-val">: {{ current_update_date or 'Desember_2026' }}</td>
+        </tr>
+    </table>
+</div>
+
+</body>
+</html>

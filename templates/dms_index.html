@@ -1,0 +1,212 @@
+{% extends 'base.html' %}
+
+{% block content %}
+<!-- DataTables Bootstrap 5 CSS -->
+<link rel="stylesheet" href="https://cdn.datatables.net/1.13.6/css/dataTables.bootstrap5.min.css">
+<style>
+    /* Sembunyikan search bawaan DataTables karena sudah memakai filter custom di atas */
+    div.dataTables_wrapper div.dataTables_filter {
+        display: none;
+    }
+    div.dataTables_wrapper div.dataTables_length select {
+        width: auto;
+        display: inline-block;
+    }
+    .page-item.active .page-link {
+        background-color: #e67e22;
+        border-color: #e67e22;
+        color: #fff;
+    }
+    .page-link {
+        color: #e67e22;
+    }
+</style>
+
+<div class="mb-4">
+    <h3 class="fw-bold mb-0">📦 Dashboard Asset DMS</h3>
+    <small class="text-muted">Kelola inventaris peralatan, rak komponen, mesin jig, dan box produksi DMS ASSY.</small>
+</div>
+
+<!-- KARTU RINGKASAN STATUS -->
+<div class="row g-3 mb-4">
+    <div class="col-6 col-md-3">
+        <div class="card border-0 text-white shadow-sm rounded-3" style="background-color: #e67e22;">
+            <div class="card-body">
+                <div class="small fw-bold text-uppercase opacity-75">Total Asset DMS</div>
+                <h2 class="fw-bold mb-0 mt-1">{{ total_dms }}</h2>
+            </div>
+        </div>
+    </div>
+    <div class="col-6 col-md-3">
+        <div class="card border-0 bg-success text-white shadow-sm rounded-3">
+            <div class="card-body">
+                <div class="small fw-bold text-uppercase opacity-75">Kondisi OK / Pakai</div>
+                <h2 class="fw-bold mb-0 mt-1">{{ ok_count }}</h2>
+            </div>
+        </div>
+    </div>
+    <div class="col-6 col-md-3">
+        <div class="card border-0 bg-warning text-dark shadow-sm rounded-3">
+            <div class="card-body">
+                <div class="small fw-bold text-uppercase opacity-75">Repair / OFF</div>
+                <h2 class="fw-bold mb-0 mt-1">{{ repair_count }}</h2>
+            </div>
+        </div>
+    </div>
+    <div class="col-6 col-md-3">
+        <div class="card border-0 bg-danger text-white shadow-sm rounded-3">
+            <div class="card-body">
+                <div class="small fw-bold text-uppercase opacity-75">Kondisi NG / Rusak</div>
+                <h2 class="fw-bold mb-0 mt-1">{{ ng_count }}</h2>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- TABEL DAFTAR ASSET DMS -->
+<div class="card shadow-sm border-0 rounded-3">
+    <div class="card-header bg-white py-3 border-bottom d-flex flex-wrap justify-content-between align-items-center gap-2">
+        <h5 class="mb-0 fw-bold text-dark">Daftar Inventaris Asset DMS</h5>
+
+        <div class="d-flex flex-wrap gap-2 align-items-center">
+            <!-- TOMBOL CETAK MASSAL A4 -->
+            <a href="/dms/labels/batch" class="btn btn-warning btn-sm fw-bold text-dark">
+                🖨️ Cetak Label DMS (A4)
+            </a>
+
+            {% if current_user.role in ['DMS', 'IT', 'Admin'] %}
+                <!-- FORM IMPORT EXCEL DMS -->
+                <form action="/dms/import" method="POST" enctype="multipart/form-data" class="d-flex gap-1 align-items-center">
+                    <input type="file" name="excel_file" accept=".xlsx,.xls" class="form-control form-control-sm" style="max-width: 195px;" required>
+                    <button type="submit" class="btn btn-outline-primary btn-sm fw-bold text-nowrap">📥 Import Excel</button>
+                </form>
+
+                <a href="/dms/add" class="btn btn-primary btn-sm fw-bold text-nowrap">+ Tambah Asset DMS</a>
+            {% else %}
+                <span class="badge bg-secondary p-2">👁️ Mode Lihat (Read-Only)</span>
+            {% endif %}
+        </div>
+    </div>
+
+    <div class="card-body">
+        <!-- FILTER PENCARIAN CUSTOM -->
+        <div class="row g-2 mb-3">
+            <div class="col-md-5">
+                <input type="text" id="searchInput" class="form-control form-control-sm" placeholder="🔍 Cari No Asset, Nama Item, Spek, atau Lokasi...">
+            </div>
+            <div class="col-md-4">
+                <select id="catFilter" class="form-select form-select-sm">
+                    <option value="">-- Semua Kategori DMS --</option>
+                    {% for c in categories %}
+                    <option value="{{ c.category }}">{{ c.category }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="col-md-3">
+                <select id="statusFilter" class="form-select form-select-sm">
+                    <option value="">-- Semua Status --</option>
+                    <option value="OK">OK</option>
+                    <option value="Repair">Repair</option>
+                    <option value="OFF">OFF</option>
+                    <option value="NG">NG</option>
+                </select>
+            </div>
+        </div>
+
+        <div class="table-responsive">
+            <table class="table table-hover align-middle small mb-0 w-100" id="dmsTable">
+                <thead class="table-light">
+                    <tr>
+                        <th>NO ASSET</th>
+                        <th>NAMA ASSET</th>
+                        <th>KATEGORI</th>
+                        <th>SPEK / MODEL</th>
+                        <th class="text-center">QTY</th>
+                        <th>LOKASI</th>
+                        <th>DATE PURCH</th>
+                        <th class="text-center">STATUS</th>
+                        <th class="text-center">AKSI</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for a in assets %}
+                    <tr>
+                        <td class="fw-bold text-primary text-nowrap">{{ a.asset_tag }}</td>
+                        <td class="fw-semibold">{{ a.name }}</td>
+                        <td><span class="badge bg-secondary">{{ a.category }}</span></td>
+                        <td>{{ a.model_spec or '-' }}</td>
+                        <td class="fw-bold text-center">{{ a.unit_qty }}</td>
+                        <td>{{ a.location or '-' }}</td>
+                        <td class="text-nowrap">{{ a.purchase_date or '-' }}</td>
+                        <td class="text-center">
+                            {% if a.status == 'OK' %}
+                                <span class="badge bg-success">OK</span>
+                            {% elif a.status == 'NG' %}
+                                <span class="badge bg-danger">NG</span>
+                            {% else %}
+                                <span class="badge bg-warning text-dark">{{ a.status }}</span>
+                            {% endif %}
+                        </td>
+                        <td class="text-center text-nowrap">
+                            <a href="/dms/asset/{{ a.id }}" class="btn btn-outline-info btn-sm" title="Detail & QR">🔍 QR</a>
+                            {% if current_user.role in ['DMS', 'IT', 'Admin'] %}
+                                <a href="/dms/edit/{{ a.id }}" class="btn btn-warning btn-sm" title="Edit">✏️</a>
+                                <a href="/dms/delete/{{ a.id }}" onclick="return confirm('Hapus asset DMS {{ a.asset_tag }}?')" class="btn btn-danger btn-sm" title="Hapus">🗑️</a>
+                            {% endif %}
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<!-- jQuery & DataTables JS -->
+<script src="https://code.jquery.com/jquery-3.7.0.min.js"></script>
+<script src="https://cdn.datatables.net/1.13.6/js/jquery.dataTables.min.js"></script>
+<script src="https://cdn.datatables.net/1.13.6/js/dataTables.bootstrap5.min.js"></script>
+
+<script>
+$(document).ready(function () {
+    const table = $('#dmsTable').DataTable({
+        pageLength: 10,
+        lengthMenu: [[10, 25, 50, 100, -1], [10, 25, 50, 100, "Semua"]],
+        order: [],
+        columnDefs: [
+            { orderable: false, targets: [8] }
+        ],
+        language: {
+            lengthMenu: "Tampilkan _MENU_ data",
+            zeroRecords: "Data Asset DMS tidak ditemukan",
+            info: "Menampilkan _START_ - _END_ dari _TOTAL_ asset",
+            infoEmpty: "Belum ada data Asset DMS",
+            infoFiltered: "(disaring dari _MAX_ total asset)",
+            paginate: {
+                first: "Awal",
+                last: "Akhir",
+                next: "Next ›",
+                previous: "‹ Prev"
+            }
+        }
+    });
+
+    // Hubungkan Search Input custom ke DataTables
+    $('#searchInput').on('keyup', function () {
+        table.search(this.value).draw();
+    });
+
+    // Filter Kategori (kolom index 2)
+    $('#catFilter').on('change', function () {
+        const val = $.fn.dataTable.util.escapeRegex(this.value);
+        table.column(2).search(val ? '^' + val + '$' : '', true, false).draw();
+    });
+
+    // Filter Status (kolom index 7)
+    $('#statusFilter').on('change', function () {
+        const val = $.fn.dataTable.util.escapeRegex(this.value);
+        table.column(7).search(val ? '^' + val + '$' : '', true, false).draw();
+    });
+});
+</script>
+{% endblock %}

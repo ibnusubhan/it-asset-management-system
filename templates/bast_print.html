@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>BAST_{{ asset.asset_tag }}_{{ asset.emp_name or 'Unassigned' }}</title>
+    <!-- Bootstrap 5 CSS -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <style>
+        body {
+            background-color: #f8f9fa;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            color: #222;
+        }
+        .bast-card {
+            background: #fff;
+            max-width: 850px;
+            margin: 20px auto;
+            padding: 40px 50px;
+            border-radius: 8px;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.08);
+            min-height: 1000px; /* Menjaga proporsi penuh di layar */
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+        }
+        .table-custom td, .table-custom th {
+            padding: 8px 12px !important;
+            font-size: 13px !important;
+        }
+
+        /* KHUSUS FORMAT PRINT & PDF PROPORSIIONAL 1 LEMBAR FULL A4 */
+        @media print {
+            @page {
+                size: A4 portrait;
+                margin: 1cm 1.2cm !important;
+            }
+            body {
+                background-color: #fff !important;
+                font-size: 13px !important;
+            }
+            .no-print { display: none !important; }
+            .bast-card {
+                box-shadow: none !important;
+                margin: 0 !important;
+                padding: 10px 0 !important;
+                width: 100% !important;
+                max-width: 100% !important;
+                min-height: 96vh !important; /* Memaksa isi memenuhi 1 lembar A4 */
+            }
+            .table-custom td, .table-custom th {
+                padding: 8px 12px !important;
+                font-size: 12.5px !important;
+            }
+            h4 { font-size: 18px !important; }
+            h6 { font-size: 13px !important; }
+            p, li { font-size: 12px !important; line-height: 1.4 !important; }
+            .sign-space { height: 80px !important; } /* Memberi ruang TTD yang proporsional */
+        }
+        .sign-space { height: 90px; }
+    </style>
+</head>
+<body>
+
+<!-- TOMBOL AKSI CETAK -->
+<div class="container text-center mt-3 no-print">
+    <button onclick="window.print()" class="btn btn-primary fw-bold px-4 py-2 shadow-sm">
+        🖨️ Cetak / Simpan ke PDF
+    </button>
+    <button onclick="window.close()" class="btn btn-outline-secondary fw-semibold px-3 py-2 ms-2">
+        Tutup Halaman
+    </button>
+</div>
+
+<div class="bast-card">
+    <div>
+    <!-- HEADER SURAT DENGAN LOGO -->
+<div class="row align-items-center border-bottom pb-3 mb-4">
+    <!-- Kolom Logo -->
+    <div class="col-3 text-start">
+        <img src="{{ url_for('static', filename='images/logo.png') }}" 
+             alt="Logo Perusahaan" 
+             style="max-height: 65px; width: auto; object-fit: contain;">
+    </div>
+    
+    <!-- Kolom Judul Dokumen -->
+    <div class="col-6 text-center">
+        <h5 class="fw-bold mb-1 text-primary">PT. SANGWAN DINASINDO</h5>
+        <h6 class="fw-bold text-dark mb-0">BERITA ACARA SERAH TERIMA (BAST) ASET IT</h6>
+        <small class="text-muted" style="font-size: 11px;">No. Dokumen: <strong>{{ doc_no }}</strong></small>
+    </div>
+    
+    <!-- Kolom Tag Aset -->
+    <div class="col-3 text-end">
+        <span class="badge bg-dark fs-5 px-3 py-2">{{ asset.asset_tag }}</span>
+    </div>
+</div>
+
+        <p class="mb-3">Pada hari ini, <strong>{{ today_date }}</strong>, telah diserahterimakan fasilitas perangkat kerja IT dengan rincian data sebagai berikut:</p>
+
+        <!-- DATA PENERIMA & DETAIL PERANGKAT -->
+        <div class="row g-3 mb-3">
+            <!-- DATA PENERIMA -->
+            <div class="col-6">
+                <h6 class="fw-bold text-uppercase text-secondary mb-2">I. DATA PENERIMA</h6>
+                <table class="table table-bordered table-custom mb-0 align-middle">
+                    <tbody>
+                        <tr>
+                            <td width="38%" class="bg-light fw-semibold">Nama Lengkap</td>
+                            <td><strong>{{ asset.emp_name or '-' }}</strong></td>
+                        </tr>
+                        <tr>
+                            <td class="bg-light fw-semibold">NIP / ID</td>
+                            <td>{{ asset.emp_code or '-' }}</td>
+                        </tr>
+                        <tr>
+                            <td class="bg-light fw-semibold">Departemen</td>
+                            <td>{{ asset.department or '-' }}</td>
+                        </tr>
+                        <tr>
+                            <td class="bg-light fw-semibold">No. Telepon / HP</td>
+                            <td>{{ asset.emp_phone or '-' }}</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+
+            <!-- DETAIL PERANGKAT -->
+            <div class="col-6">
+                <h6 class="fw-bold text-uppercase text-secondary mb-2">II. DETAIL PERANGKAT</h6>
+                <table class="table table-bordered table-custom mb-0 align-middle">
+                    <tbody>
+                        <tr>
+                            <td width="38%" class="bg-light fw-semibold">Tag Kode Aset</td>
+                            <td class="fw-bold text-primary">{{ asset.asset_tag }}</td>
+                        </tr>
+                        <tr>
+                            <td class="bg-light fw-semibold">Nama / Tipe</td>
+                            <td><strong>{{ asset.name }}</strong></td>
+                        </tr>
+                        <tr>
+                            <td class="bg-light fw-semibold">Kategori</td>
+                            <td>{{ asset.category or '-' }}</td>
+                        </tr>
+                        <tr>
+                            <td class="bg-light fw-semibold">Serial Number</td>
+                            <td><code>{{ asset.serial_number or '-' }}</code></td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- SPESIFIKASI & KONDISI -->
+        <table class="table table-bordered table-custom mb-4 align-middle">
+            <tbody>
+                <tr>
+                    <td width="20%" class="bg-light fw-semibold">Spesifikasi Detail</td>
+                    <td>{{ asset.specs or '-' }}</td>
+                    <td width="15%" class="bg-light fw-semibold">Kondisi Aset</td>
+                    <td width="25%"><span class="badge bg-success">Bagus / Normal Operasional</span></td>
+                </tr>
+            </tbody>
+        </table>
+
+        <!-- SYARAT & KETENTUAN -->
+        <h6 class="fw-bold text-uppercase text-secondary mb-2">III. SYARAT & KETENTUAN PENGGUNAAN</h6>
+        <ol class="text-muted ps-3 mb-4">
+            <li class="mb-1">Penerima bertanggung jawab penuh atas keamanan dan pemeliharaan fisik perangkat selama masa penggunaan kerja.</li>
+            <li class="mb-1">Perangkat ini hanya digunakan untuk kepentingan operasional pekerjaan perusahaan.</li>
+            <li class="mb-1">Apabila terjadi kerusakan fatal akibat kelalaian atau kehilangan, Penerima wajib segera melaporkan ke tim IT.</li>
+            <li class="mb-1">Perangkat wajib dikembalikan ke tim IT apabila Penerima resign, mutasi, atau tidak lagi membutuhkan perangkat tersebut.</li>
+        </ol>
+    </div>
+
+    <!-- TANDA TANGAN DI BAGIAN BAWAH (POSISI FULL PAGE) -->
+    <div class="row text-center mt-auto pt-4">
+        <div class="col-6">
+            <p class="mb-1 text-muted">Yang Menyerahkan (Tim IT)</p>
+            <div class="sign-space"></div>
+            <p class="fw-bold mb-0">( ______________________ )</p>
+            <small class="text-muted">IT General / Asset Admin</small>
+        </div>
+        <div class="col-6">
+            <p class="mb-1 text-muted">Yang Menerima (Karyawan)</p>
+            <div class="sign-space"></div>
+            <p class="fw-bold mb-0">( <strong>{{ asset.emp_name or '................................' }}</strong> )</p>
+            <small class="text-muted">Penerima Aset</small>
+        </div>
+    </div>
+</div>
+
+</body>
+</html>

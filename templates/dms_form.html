@@ -1,0 +1,75 @@
+{% extends 'base.html' %}
+
+{% block content %}
+<div class="container" style="max-width: 700px;">
+    <div class="d-flex justify-content-between align-items-center mb-3">
+        <h4 class="fw-bold mb-0">{{ 'Edit' if asset else 'Register' }} Asset DMS</h4>
+        <a href="/dms" class="btn btn-outline-secondary btn-sm bg-white">← Kembali</a>
+    </div>
+
+    <div class="card shadow-sm border-0 rounded-3">
+        <div class="card-header text-white fw-bold" style="background-color: #d35400;">
+            Form Data Inventaris Asset DMS
+        </div>
+        <div class="card-body p-4">
+            <form method="POST">
+                <div class="row g-3">
+                    <div class="col-md-6">
+                        <label class="form-label small fw-bold">No Asset / Tag *</label>
+                        <input type="text" name="asset_tag" class="form-control" value="{{ asset.asset_tag if asset else '' }}" placeholder="Contoh: DMS-011 / DMS-RAK-054" required>
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label small fw-bold">Kategori *</label>
+                        <input type="text" name="category" class="form-control" value="{{ asset.category if asset else 'Peralatan & Elektronik DMS' }}" required>
+                    </div>
+                    <div class="col-12">
+                        <label class="form-label small fw-bold">Nama Asset *</label>
+                        <input type="text" name="name" class="form-control" value="{{ asset.name if asset else '' }}" required>
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label small fw-bold">Spek / Model</label>
+                        <input type="text" name="model_spec" class="form-control" value="{{ asset.model_spec if asset else '-' }}">
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label small fw-bold">Lokasi</label>
+                        <input type="text" name="location" class="form-control" value="{{ asset.location if asset else 'DMS ASSY' }}">
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label small fw-bold">Jumlah Unit</label>
+                        <input type="number" name="unit_qty" class="form-control" value="{{ asset.unit_qty if asset else 1 }}" min="1">
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label small fw-bold">Date Purch</label>
+                        <input type="text" name="purchase_date" class="form-control" value="{{ asset.purchase_date if asset else '' }}" placeholder="YYYY-MM-DD">
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label small fw-bold">Status</label>
+                        <select name="status" class="form-select">
+                            <option value="OK" {% if asset and asset.status == 'OK' %}selected{% endif %}>OK</option>
+                            <option value="Repair" {% if asset and asset.status == 'Repair' %}selected{% endif %}>Repair</option>
+                            <option value="OFF" {% if asset and asset.status == 'OFF' %}selected{% endif %}>OFF</option>
+                            <option value="NG" {% if asset and asset.status == 'NG' %}selected{% endif %}>NG</option>
+                        </select>
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label small fw-bold">Maker / Merk</label>
+                        <input type="text" name="maker" class="form-control" value="{{ asset.maker if asset else '-' }}">
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label small fw-bold">Serial Number</label>
+                        <input type="text" name="serial_number" class="form-control" value="{{ asset.serial_number if asset else '-' }}">
+                    </div>
+                    <div class="col-12">
+                        <label class="form-label small fw-bold">Catatan / Remark</label>
+                        <input type="text" name="notes" class="form-control" value="{{ asset.notes if asset else 'SWD' }}">
+                    </div>
+                </div>
+                <div class="mt-4 d-flex justify-content-end gap-2">
+                    <a href="/dms" class="btn btn-secondary btn-sm">Batal</a>
+                    <button type="submit" class="btn btn-primary btn-sm fw-bold px-4">Simpan Asset DMS</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}

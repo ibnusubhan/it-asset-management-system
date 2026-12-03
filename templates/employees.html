@@ -1,6 +1,7 @@
 {% extends 'base.html' %}
 
 {% block content %}
+<<<<<<< HEAD
 <div class="row">
     <div class="col-md-4 mb-4">
         <div class="card shadow-sm">
@@ -46,10 +47,60 @@
                     </div>
                     <button type="submit" class="btn btn-primary w-100">Simpan Karyawan</button>
                 </form>
+=======
+<!-- DataTables Bootstrap 5 CSS -->
+<link rel="stylesheet" href="https://cdn.datatables.net/1.13.6/css/dataTables.bootstrap5.min.css">
+
+<!-- HEADER HALAMAN -->
+<div class="d-flex flex-column flex-sm-row justify-content-between align-items-sm-center gap-3 mb-4">
+    <div>
+        <h2 class="mb-0 fw-bold fs-3">Daftar Karyawan</h2>
+        <small class="text-muted d-block mt-1">Kelola data karyawan dan penugasan departemen</small>
+    </div>
+    
+    <!-- TOMBOL AKSI KARYAWAN (HANYA DITAMPILKAN UNTUK HRD, IT, DAN ADMIN) -->
+    {% if current_user.role in ['HRD', 'IT', 'Admin'] %}
+    <div class="d-flex gap-2">
+        <a href="{{ url_for('merge_employees') }}" class="btn btn-outline-warning text-dark fw-semibold">
+            🔀 Merge Duplikat
+        </a>
+        <a href="{{ url_for('import_employees') }}" class="btn btn-success fw-semibold">
+            📥 Import Excel Karyawan
+        </a>
+        <button type="button" class="btn btn-primary fw-semibold" data-bs-toggle="modal" data-bs-target="#addEmployeeModal">
+            + Tambah Karyawan
+        </button>
+    </div>
+    {% endif %}
+</div>
+
+<!-- KARTU TABEL & FILTER -->
+<div class="card shadow-sm border-0">
+    <div class="p-3 bg-light border-bottom">
+        <div class="row g-2">
+            <div class="col-12 col-md-6">
+                <input type="text" id="employeeSearchInput" class="form-control form-control-sm" placeholder="🔍 Cari NIP, nama, atau no. telp...">
+            </div>
+            <div class="col-12 col-md-4">
+                <select id="deptFilter" class="form-select form-select-sm">
+                    <option value="">Semua Departemen</option>
+                    {% set depts = [] %}
+                    {% for emp in employees %}
+                        {% if emp.department and emp.department not in depts %}
+                            {% set _ = depts.append(emp.department) %}
+                            <option value="{{ emp.department }}">{{ emp.department }}</option>
+                        {% endif %}
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="col-12 col-md-2">
+                <button type="button" class="btn btn-sm btn-outline-secondary w-100" id="resetEmpBtn">Reset Filter</button>
+>>>>>>> d314253 (Add complete IT Asset Management modules, templates, and static assets)
             </div>
         </div>
     </div>
 
+<<<<<<< HEAD
     <div class="col-md-8">
         <div class="card shadow-sm">
             <div class="card-header bg-white fw-bold">Daftar Karyawan</div>
@@ -78,7 +129,203 @@
                     </tbody>
                 </table>
             </div>
+=======
+    <!-- TABEL KARYAWAN -->
+    <div class="card-body p-3">
+        <div class="table-responsive">
+            <table id="employeeTable" class="table table-hover align-middle mb-0 text-nowrap w-100">
+                <thead class="table-light">
+                    <tr>
+                        <th class="ps-3">NIP</th>
+                        <th>Nama</th>
+                        <th>Departemen</th>
+                        <th>No. Telp</th>
+                        <th class="text-center" style="width: 150px;">Aksi</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for emp in employees %}
+                    <tr>
+                        <td class="ps-3 fw-bold text-primary">{{ emp.emp_code or emp.nip or '-' }}</td>
+                        <td class="fw-semibold">{{ emp.full_name }}</td>
+                        <td>
+                            <span class="badge bg-secondary px-2 py-1">{{ emp.department or '-' }}</span>
+                        </td>
+                        <td>{{ emp.phone or '-' }}</td>
+                        <td class="text-center py-2">
+                            <!-- Tombol Detail (Dapat dilihat oleh SEMUA ROLE) -->
+                            <a href="{{ url_for('employee_detail', emp_id=emp.id) }}" class="btn btn-sm btn-info text-white fw-semibold" title="Lihat Profil & Aset Karyawan">
+                                🔍 Detail
+                            </a>
+
+                            <!-- Tombol Edit & Hapus (HANYA DITAMPILKAN UNTUK HRD, IT, DAN ADMIN) -->
+                            {% if current_user.role in ['HRD', 'IT', 'Admin'] %}
+                            <button type="button" class="btn btn-sm btn-outline-warning fw-semibold" data-bs-toggle="modal" data-bs-target="#editEmployeeModal{{ emp.id }}">
+                                ✏️️ Edit
+                            </button>
+                            <a href="/employees/delete/{{ emp.id }}" class="btn btn-sm btn-outline-danger fw-semibold" onclick="return confirm('Hapus data karyawan ini?')">Hapus</a>
+                            {% endif %}
+                        </td>
+                    </tr>
+                    {% else %}
+                    <tr>
+                        <td colspan="5" class="text-center text-muted py-4">Belum ada data karyawan.</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+>>>>>>> d314253 (Add complete IT Asset Management modules, templates, and static assets)
         </div>
     </div>
 </div>
+
+<!-- DATALIST REUSABLE -->
+<datalist id="departmentList">
+    <option value="Marketing"></option>
+    <option value="Warehouse"></option>
+    <option value="QC"></option>
+    <option value="Resin"></option>
+    <option value="Exim"></option>
+    <option value="CSKD"></option>
+    <option value="HRD"></option>
+    <option value="HR"></option>
+    <option value="Assembly"></option>
+    <option value="Produksi"></option>
+    <option value="XRF"></option>
+    <option value="Inovasi"></option>
+    <option value="PPIC"></option>
+    <option value="DMS"></option>
+    <option value="IT"></option>
+    <option value="Finance"></option>
+    <option value="Purchasing"></option>
+    <option value="Manager"></option>
+</datalist>
+
+<!-- MODAL FORM TAMBAH KARYAWAN (HANYA DITAMPILKAN UNTUK HRD, IT, DAN ADMIN) -->
+{% if current_user.role in ['HRD', 'IT', 'Admin'] %}
+<div class="modal fade" id="addEmployeeModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border-0 shadow">
+            <div class="modal-header bg-primary text-white">
+                <h5 class="modal-title fw-bold">👤 Tambah Karyawan Baru</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <form action="/employees/add" method="POST">
+                <div class="modal-body p-4">
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold">NIP / ID Karyawan *</label>
+                        <input type="text" name="emp_code" class="form-control" placeholder="Contoh: EMP-MKT-001" required>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold">Nama Lengkap *</label>
+                        <input type="text" name="full_name" class="form-control" placeholder="Masukkan nama karyawan" required>
+                    </div>
+                    
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold">Departemen *</label>
+                        <input type="text" name="department" list="departmentList" class="form-control" placeholder="Pilih atau ketik departemen baru..." required>
+                        <small class="text-muted">Klik untuk memilih atau ketik manual jika belum ada.</small>
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold">No. Telepon</label>
+                        <input type="text" name="phone" class="form-control" placeholder="Contoh: 08560179470">
+                    </div>
+                </div>
+                <div class="modal-footer bg-light">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Batal</button>
+                    <button type="submit" class="btn btn-primary fw-bold">Simpan Karyawan</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- MODAL FORM EDIT KARYAWAN -->
+{% for emp in employees %}
+<div class="modal fade" id="editEmployeeModal{{ emp.id }}" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border-0 shadow">
+            <div class="modal-header bg-warning text-dark">
+                <h5 class="modal-title fw-bold">✏️ Edit Karyawan: {{ emp.full_name }}</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <form action="/employees/edit/{{ emp.id }}" method="POST">
+                <div class="modal-body p-4">
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold">NIP / ID Karyawan *</label>
+                        <input type="text" name="emp_code" class="form-control" value="{{ emp.emp_code or emp.nip }}" required>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold">Nama Lengkap *</label>
+                        <input type="text" name="full_name" class="form-control" value="{{ emp.full_name }}" required>
+                    </div>
+                    
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold">Departemen *</label>
+                        <input type="text" name="department" list="departmentList" class="form-control" value="{{ emp.department or '' }}" placeholder="Pilih atau ketik departemen..." required>
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold">No. Telepon</label>
+                        <input type="text" name="phone" class="form-control" value="{{ emp.phone or '' }}">
+                    </div>
+                </div>
+                <div class="modal-footer bg-light">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Batal</button>
+                    <button type="submit" class="btn btn-warning fw-bold">Update Data</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+{% endfor %}
+{% endif %}
+
+<!-- JQUERY & DATATABLES SCRIPT -->
+<script src="https://code.jquery.com/jquery-3.7.0.min.js"></script>
+<script src="https://cdn.datatables.net/1.13.6/js/jquery.dataTables.min.js"></script>
+<script src="https://cdn.datatables.net/1.13.6/js/dataTables.bootstrap5.min.js"></script>
+
+<script>
+$(document).ready(function() {
+    var table = $('#employeeTable').DataTable({
+        "pageLength": 10,
+        "lengthMenu": [10, 25, 50, 100],
+        "dom": "<'row mb-2'<'col-sm-12 col-md-6'l><'col-sm-12 col-md-6'f>>" +
+               "<'row'<'col-sm-12'tr>>" +
+               "<'row mt-3'<'col-sm-12 col-md-5'i><'col-sm-12 col-md-7'p>>",
+        "language": {
+            "lengthMenu": "Tampilkan _MENU_ data",
+            "zeroRecords": "Karyawan tidak ditemukan",
+            "info": "Menampilkan _START_ sampai _END_ dari _TOTAL_ karyawan",
+            "infoEmpty": "Menampilkan 0 data",
+            "infoFiltered": "(disaring dari total _MAX_ karyawan)",
+            "paginate": {
+                "first": "Pertama",
+                "last": "Terakhir",
+                "next": "Selanjutnya",
+                "previous": "Sebelumnya"
+            }
+        }
+    });
+
+    $('.dataTables_filter').hide();
+
+    $('#employeeSearchInput').on('keyup', function() {
+        table.search(this.value).draw();
+    });
+
+    $('#deptFilter').on('change', function() {
+        var val = $.fn.dataTable.util.escapeRegex($(this).val());
+        table.column(2).search(val ? '^' + val + '$' : '', true, false).draw();
+    });
+
+    $('#resetEmpBtn').on('click', function() {
+        $('#employeeSearchInput').val('');
+        $('#deptFilter').val('');
+        table.search('').columns().search('').draw();
+    });
+});
+</script>
 {% endblock %}

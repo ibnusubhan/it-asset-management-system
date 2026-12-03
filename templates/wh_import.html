@@ -1,0 +1,26 @@
+{% extends 'base.html' %}
+
+{% block content %}
+<div class="container py-4">
+    <div class="card shadow-sm border-0 col-md-8 mx-auto">
+        <div class="card-header bg-success text-white fw-bold">
+            📥 Import Master Excel Asset Warehouse (W/H)
+        </div>
+        <div class="card-body p-4">
+            <div class="alert alert-info small">
+                💡 Upload file Excel <strong>WH Control Aset 2026-2027.xlsx</strong> (Sheet <code>2026-2027</code>). Sistem otomatis membaca kolom <em>Item number, Location, Serial number, Unit, OK, Purch order, Maker, Amount, Kondisi 2026,</em> dan <em>Remark</em>.
+            </div>
+            <form action="{{ url_for('import_wh_excel') }}" method="POST" enctype="multipart/form-data">
+                <div class="mb-3">
+                    <label class="form-label fw-bold">Pilih File Excel (.xlsx)</label>
+                    <input type="file" name="excel_file" accept=".xlsx,.xls" class="form-control" required>
+                </div>
+                <div class="d-flex justify-content-between mt-4">
+                    <a href="{{ url_for('index_wh') }}" class="btn btn-secondary">← Kembali</a>
+                    <button type="submit" class="btn btn-success fw-bold">🚀 Mulai Import Data W/H</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}

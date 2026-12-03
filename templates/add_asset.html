@@ -20,26 +20,35 @@
                 </div>
                 <div class="col-md-6">
                     <label class="form-label fw-semibold">Kategori *</label>
-                    <select name="category" class="form-select" required>
+                    <select name="category" id="categorySelect" class="form-select" required>
+                        <option value="">-- Pilih Kategori --</option>
                         <option value="Laptop">Laptop</option>
                         <option value="Desktop PC">Desktop PC</option>
                         <option value="Mini PC">Mini PC</option>
                         <option value="Tablet">Tablet</option>
                         <option value="Monitor">Monitor</option>
+                        <!-- OPSI BARU -->
+                        <option value="TV / Smart TV">TV / Smart TV</option>
                         <option value="Printer">Printer</option>
-                        <option value="Scaner Barcode">Scaner Barcode</option>
                         <option value="Scanner">Scanner</option>
+                        <option value="Scanner Barcode">Scanner Barcode</option>
+                        <option value="IP Camera / CCTV">IP Camera / CCTV</option>
                         <option value="Mouse">Mouse</option>
                         <option value="Keyboard">Keyboard</option>
-                        <option value="Kabel">Kabel</option>
-                        <option value="Hadware Jaringan">Hadware Jaringan</option>
-                        
-                        
+                        <option value="Kabel / Adaptor">Kabel / Adaptor</option>
+                        <option value="Network Device">Network Device</option>
+                        <option value="SSD">SSD</option>
+                        <option value="HDD">HDD</option>
+                        <option value="Aksesoris Lainnya">Aksesoris Lainnya</option>
                     </select>
                 </div>
                 <div class="col-md-6">
-                    <label class="form-label fw-semibold">Serial Number</label>
-                    <input type="text" name="serial_number" class="form-control" placeholder="SN12345678">
+                    <label class="form-label fw-semibold">Lokasi / Area</label>
+                    <input type="text" name="location" class="form-control" placeholder="Contoh: Ruang Server, Line 2, Stock Room">
+                </div>
+                <div class="col-md-6">
+                    <label class="form-label fw-semibold" id="serialLabel">Serial Number</label>
+                    <input type="text" name="serial_number" id="serialInput" class="form-control" placeholder="SN12345678">
                 </div>
                 <div class="col-md-6">
                     <label class="form-label fw-semibold">Status *</label>
@@ -48,6 +57,7 @@
                         <option value="In Use">In Use</option>
                         <option value="Repair">Repair</option>
                         <option value="Retired">Retired</option>
+                        <option value="Damaged">Damaged / Rusak</option>
                     </select>
                 </div>
                 <div class="col-md-6">
@@ -70,7 +80,7 @@
                 </div>
                 <div class="col-md-4">
                     <label class="form-label fw-semibold">No. Purchase Order (PO)</label>
-                    <input type="text" name="po_number" class="form-control" placeholder="PO/2024/001">
+                    <input type="text" name="po_number" class="form-control" placeholder="PO/2026/001">
                 </div>
                 <div class="col-md-4">
                     <label class="form-label fw-semibold">Masa Garansi Berakhir</label>
@@ -89,20 +99,46 @@
                     <label class="form-label fw-semibold">RAM</label>
                     <select name="ram" class="form-select">
                         <option value="-">-</option>
+                        <option value="2 GB">2 GB</option>
                         <option value="4 GB">4 GB</option>
                         <option value="8 GB">8 GB</option>
+                        <option value="12 GB">12 GB</option>
                         <option value="16 GB">16 GB</option>
+                        <option value="24 GB">24 GB</option>
                         <option value="32 GB">32 GB</option>
+                        <option value="64 GB">64 GB</option>
                     </select>
                 </div>
                 <div class="col-md-4">
-                    <label class="form-label fw-semibold">Penyimpanan (SSD/HDD)</label>
-                    <input type="text" name="storage" class="form-control" placeholder="e.g. 512GB SSD">
+                    <label class="form-label fw-semibold">Penyimpanan (Storage)</label>
+                    <select name="storage" class="form-select">
+                        <option value="-">-</option>
+                        
+                        <!-- Opsi Khusus Tablet / Internal Storage -->
+                        <option value="64 GB">64 GB</option>
+                        <option value="128 GB">128 GB</option>
+                        <option value="256 GB">256 GB</option>
+                        <option value="512 GB">512 GB</option>
+
+                        <!-- Opsi SSD -->
+                        <option value="128 GB SSD">128 GB SSD</option>
+                        <option value="256 GB SSD">256 GB SSD</option>
+                        <option value="512 GB SSD">512 GB SSD</option>
+                        <option value="1 TB SSD">1 TB SSD</option>
+
+                        <!-- Opsi HDD -->
+                        <option value="128 GB HDD">128 GB HDD</option>
+                        <option value="256 GB HDD">256 GB HDD</option>
+                        <option value="512 GB HDD">512 GB HDD</option>
+                        <option value="1 TB HDD">1 TB HDD</option>
+                        <option value="2 TB HDD">2 TB HDD</option>
+                    </select>
                 </div>
                 <div class="col-md-4">
                     <label class="form-label fw-semibold">Sistem Operasi (OS)</label>
                     <select name="os" class="form-select">
                         <option value="-">-</option>
+                        <option value="Windows 7">Windows 7</option>
                         <option value="Windows 10">Windows 10</option>
                         <option value="Windows 11">Windows 11</option>
                         <option value="macOS">macOS</option>
@@ -128,4 +164,32 @@
         </form>
     </div>
 </div>
+
+<!-- SCRIPT UBAH LABEL OTOMATIS CCTV -->
+<script>
+document.addEventListener("DOMContentLoaded", function() {
+    const categorySelect = document.getElementById("categorySelect");
+    const serialLabel = document.getElementById("serialLabel");
+    const serialInput = document.getElementById("serialInput");
+
+    function updateSerialLabel() {
+        if (!categorySelect || !serialLabel || !serialInput) return;
+        
+        const selectedValue = categorySelect.value.toLowerCase();
+        
+        if (selectedValue.includes("cctv") || selectedValue.includes("camera")) {
+            serialLabel.innerText = "IP / MAC Address";
+            serialInput.placeholder = "Contoh: 192.168.1.50 / MAC Address";
+        } else {
+            serialLabel.innerText = "Serial Number";
+            serialInput.placeholder = "SN12345678";
+        }
+    }
+
+    if (categorySelect) {
+        categorySelect.addEventListener("change", updateSerialLabel);
+        updateSerialLabel();
+    }
+});
+</script>
 {% endblock %}

@@ -1,0 +1,229 @@
+{% extends 'base.html' %}
+
+{% block content %}
+<!-- DataTables Bootstrap 5 CSS -->
+<link rel="stylesheet" href="https://cdn.datatables.net/1.13.6/css/dataTables.bootstrap5.min.css">
+<style>
+    /* Sembunyikan search bawaan DataTables karena sudah pakai filter custom di atas */
+    div.dataTables_wrapper div.dataTables_filter {
+        display: none;
+    }
+    div.dataTables_wrapper div.dataTables_length select {
+        width: auto;
+        display: inline-block;
+    }
+    .page-item.active .page-link {
+        background-color: #dc2626;
+        border-color: #dc2626;
+        color: #fff;
+    }
+    .page-link {
+        color: #dc2626;
+    }
+</style>
+
+<div class="mb-4">
+    <h3 class="fw-bold mb-0">🔬 Dashboard Asset Quality Control (QC)</h3>
+    <small class="text-muted">Kelola inventaris alat ukur kalibrasi, timbangan, jig check, scanner, dan peralatan Quality Control.</small>
+</div>
+
+<!-- KARTU RINGKASAN STATUS & NILAI ASET -->
+<div class="row g-3 mb-4">
+    <div class="col-6 col-md-4 col-xl">
+        <div class="card border-0 text-white shadow-sm rounded-3 h-100" style="background-color: #dc2626;">
+            <div class="card-body">
+                <div class="small fw-bold text-uppercase opacity-75">Total Asset QC</div>
+                <h2 class="fw-bold mb-0 mt-1">{{ total_qc }}</h2>
+            </div>
+        </div>
+    </div>
+    <div class="col-6 col-md-4 col-xl">
+        <div class="card border-0 bg-success text-white shadow-sm rounded-3 h-100">
+            <div class="card-body">
+                <div class="small fw-bold text-uppercase opacity-75">Kondisi OK / Pakai</div>
+                <h2 class="fw-bold mb-0 mt-1">{{ ok_count }}</h2>
+            </div>
+        </div>
+    </div>
+    <div class="col-6 col-md-4 col-xl">
+        <div class="card border-0 bg-warning text-dark shadow-sm rounded-3 h-100">
+            <div class="card-body">
+                <div class="small fw-bold text-uppercase opacity-75">Repair / OFF</div>
+                <h2 class="fw-bold mb-0 mt-1">{{ repair_count }}</h2>
+            </div>
+        </div>
+    </div>
+    <div class="col-6 col-md-6 col-xl">
+        <div class="card border-0 bg-danger text-white shadow-sm rounded-3 h-100">
+            <div class="card-body">
+                <div class="small fw-bold text-uppercase opacity-75">Kondisi NG / Disposal</div>
+                <h2 class="fw-bold mb-0 mt-1">{{ ng_count }}</h2>
+            </div>
+        </div>
+    </div>
+    <div class="col-12 col-md-6 col-xl-3">
+        <div class="card border-0 bg-dark text-white shadow-sm rounded-3 h-100">
+            <div class="card-body">
+                <div class="small fw-bold text-uppercase opacity-75">Total Nilai Aset QC</div>
+                <h4 class="fw-bold mb-0 mt-2">Rp {{ "{:,.0f}".format(total_amount or 0).replace(',', '.') }}</h4>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- TABEL DAFTAR ASSET QC -->
+<div class="card shadow-sm border-0 rounded-3">
+    <div class="card-header bg-white py-3 border-bottom d-flex flex-wrap justify-content-between align-items-center gap-2">
+        <h5 class="mb-0 fw-bold text-dark">Daftar Inventaris Asset Quality Control</h5>
+
+        <div class="d-flex flex-wrap gap-2 align-items-center">
+            <a href="/qc/labels/batch" class="btn btn-danger btn-sm fw-bold text-white">
+                🖨️ Cetak Label QC (A4)
+            </a>
+
+            {% if current_user.role in ['QC', 'IT', 'Admin'] %}
+                <form action="/qc/import" method="POST" enctype="multipart/form-data" class="d-flex gap-1 align-items-center">
+                    <input type="file" name="excel_file" accept=".xlsx,.xls" class="form-control form-control-sm" style="max-width: 190px;" required>
+                    <button type="submit" class="btn btn-outline-danger btn-sm fw-bold text-nowrap">📥 Import</button>
+                </form>
+
+                <a href="/qc/add" class="btn btn-primary btn-sm fw-bold text-nowrap">+ Tambah Asset</a>
+            {% else %}
+                <span class="badge bg-secondary p-2">👁️ Mode Lihat (Read-Only)</span>
+            {% endif %}
+        </div>
+    </div>
+
+    <div class="card-body">
+        <!-- FILTER PENCARIAN CUSTOM -->
+        <div class="row g-2 mb-3">
+            <div class="col-md-5">
+                <input type="text" id="searchInput" class="form-control form-control-sm" placeholder="🔍 Cari No Asset, Nama Item, S/N, Model, atau Lokasi...">
+            </div>
+            <div class="col-md-4">
+                <select id="catFilter" class="form-select form-select-sm">
+                    <option value="">-- Semua Kategori QC --</option>
+                    {% for c in categories %}
+                    <option value="{{ c.category }}">{{ c.category }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="col-md-3">
+                <select id="statusFilter" class="form-select form-select-sm">
+                    <option value="">-- Semua Status --</option>
+                    <option value="OK">OK</option>
+                    <option value="Repair">Repair</option>
+                    <option value="OFF">OFF</option>
+                    <option value="NG">NG</option>
+                </select>
+            </div>
+        </div>
+
+        <div class="table-responsive">
+            <table class="table table-hover align-middle small mb-0 w-100" id="qcTable">
+                <thead class="table-light">
+                    <tr>
+                        <th>NO ASSET</th>
+                        <th>NAMA ASSET</th>
+                        <th>KATEGORI</th>
+                        <th>MAKER / S/N</th>
+                        <th>MODEL</th>
+                        <th>LOKASI</th>
+                        <th class="text-end">AMOUNT</th>
+                        <th class="text-center">STATUS</th>
+                        <th>REMARK</th>
+                        <th class="text-center">AKSI</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for a in assets %}
+                    <tr>
+                        <td class="fw-bold text-danger text-nowrap">{{ a.asset_tag }}</td>
+                        <td class="fw-semibold">{{ a.name }}</td>
+                        <td><span class="badge bg-secondary">{{ a.category }}</span></td>
+                        <td>
+                            <div class="fw-semibold">{{ a.maker or '-' }}</div>
+                            <small class="text-muted">{{ a.serial_number or '-' }}</small>
+                        </td>
+                        <td>{{ a.model_spec or '-' }}</td>
+                        <td>{{ a.location or '-' }}</td>
+                        <td class="text-end text-nowrap fw-semibold">
+                            {% if a.amount and a.amount > 0 %}
+                                Rp {{ "{:,.0f}".format(a.amount).replace(',', '.') }}
+                            {% else %}
+                                <span class="text-muted">-</span>
+                            {% endif %}
+                        </td>
+                        <td class="text-center">
+                            {% if a.status == 'OK' %}
+                                <span class="badge bg-success">OK</span>
+                            {% elif a.status == 'NG' %}
+                                <span class="badge bg-danger">NG</span>
+                            {% else %}
+                                <span class="badge bg-warning text-dark">{{ a.status }}</span>
+                            {% endif %}
+                        </td>
+                        <td><small class="text-muted">{{ a.notes or '-' }}</small></td>
+                        <td class="text-center text-nowrap">
+                            <a href="/qc/asset/{{ a.id }}" class="btn btn-outline-danger btn-sm" title="Detail & Cetak QR">🔍 QR</a>
+                            {% if current_user.role in ['QC', 'IT', 'Admin'] %}
+                                <a href="/qc/edit/{{ a.id }}" class="btn btn-warning btn-sm" title="Edit">✏️</a>
+                                <a href="/qc/delete/{{ a.id }}" onclick="return confirm('Hapus asset QC {{ a.asset_tag }}?')" class="btn btn-danger btn-sm" title="Hapus">🗑️</a>
+                            {% endif %}
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<!-- jQuery & DataTables JS -->
+<script src="https://code.jquery.com/jquery-3.7.0.min.js"></script>
+<script src="https://cdn.datatables.net/1.13.6/js/jquery.dataTables.min.js"></script>
+<script src="https://cdn.datatables.net/1.13.6/js/dataTables.bootstrap5.min.js"></script>
+
+<script>
+$(document).ready(function () {
+    const table = $('#qcTable').DataTable({
+        pageLength: 10,
+        lengthMenu: [[10, 25, 50, 100, -1], [10, 25, 50, 100, "Semua"]],
+        order: [],
+        columnDefs: [
+            { orderable: false, targets: [9] }
+        ],
+        language: {
+            lengthMenu: "Tampilkan _MENU_ data",
+            zeroRecords: "Data Asset QC tidak ditemukan",
+            info: "Menampilkan _START_ - _END_ dari _TOTAL_ asset",
+            infoEmpty: "Belum ada data Asset QC",
+            infoFiltered: "(disaring dari _MAX_ total asset)",
+            paginate: {
+                first: "Awal",
+                last: "Akhir",
+                next: "Next ›",
+                previous: "‹ Prev"
+            }
+        }
+    });
+
+    // Hubungkan Search Input custom ke DataTables
+    $('#searchInput').on('keyup', function () {
+        table.search(this.value).draw();
+    });
+
+    // Filter Kategori (kolom index 2)
+    $('#catFilter').on('change', function () {
+        const val = $.fn.dataTable.util.escapeRegex(this.value);
+        table.column(2).search(val ? '^' + val + '$' : '', true, false).draw();
+    });
+
+    // Filter Status (kolom index 7)
+    $('#statusFilter').on('change', function () {
+        const val = $.fn.dataTable.util.escapeRegex(this.value);
+        table.column(7).search(val ? '^' + val + '$' : '', true, false).draw();
+    });
+});
+</script>
+{% endblock %}

@@ -38,15 +38,31 @@
                 </div>
                 <div class="col-md-6">
                     <label class="form-label fw-semibold">Kategori *</label>
-                    <select name="category" class="form-select" required>
-                        <option value="Laptop">Laptop</option>
-                        <option value="Desktop PC">Desktop PC</option>
-                        <option value="Monitor">Monitor</option>
-                        <option value="Aksesoris (Mouse/Keyboard/Kabel)">Aksesoris (Mouse/Keyboard/Kabel)</option>
-                        <option value="Tablet">Tablet</option>
-                        <option value="Printer/Scanner">Printer/Scanner</option>
-                        <option value="Network Hardware">Network Hardware</option>
-                    </select>
+     <select name="category" class="form-select" required>
+    <option value="">-- Pilih Kategori --</option>
+    <option value="Laptop">Laptop</option>
+    <option value="Desktop PC">Desktop PC</option>
+    <option value="Mini PC">Mini PC</option>
+    <option value="Tablet">Tablet</option>
+    <option value="Monitor">Monitor</option>
+    <!-- OPSI BARU -->
+    <option value="TV / Smart TV">TV / Smart TV</option>
+    <option value="Printer">Printer</option>
+    <option value="Scanner">Scanner</option>
+    <option value="Scanner Barcode">Scanner Barcode</option>
+    <option value="IP Camera / CCTV">IP Camera / CCTV</option>
+    <option value="Mouse">Mouse</option>
+    <option value="Keyboard">Keyboard</option>
+    <option value="Kabel / Adaptor">Kabel / Adaptor</option>
+    <option value="Network Device">Network Device</option>
+    <option value="SSD">SSD</option>
+    <option value="HDD">HDD</option>
+    <option value="Aksesoris Lainnya">Aksesoris Lainnya</option>
+</select>
+                </div>
+                <div class="col-md-6">
+                    <label class="form-label fw-semibold">Lokasi / Area Default</label>
+                    <input type="text" name="location" class="form-control" placeholder="Contoh: Ruang IT, Stock Room, Line 2">
                 </div>
             </div>
 
@@ -67,7 +83,7 @@
                 </div>
             </div>
 
-            <!-- 4. Spesifikasi Perangkat (Opsional jika berupa aksesoris) -->
+            <!-- 4. Spesifikasi Perangkat -->
             <h6 class="fw-bold border-bottom pb-2 mt-4 text-primary">Spesifikasi Tambahan (Jika Ada)</h6>
             <div class="row g-3 mb-3">
                 <div class="col-md-4">
@@ -78,15 +94,38 @@
                     <label class="form-label fw-semibold">RAM</label>
                     <select name="ram" class="form-select">
                         <option value="-">-</option>
+                        <option value="2 GB">2 GB</option>
                         <option value="4 GB">4 GB</option>
                         <option value="8 GB">8 GB</option>
+                        <option value="12 GB">12 GB</option>
                         <option value="16 GB">16 GB</option>
                         <option value="32 GB">32 GB</option>
                     </select>
                 </div>
                 <div class="col-md-4">
-                    <label class="form-label fw-semibold">Penyimpanan (SSD/HDD)</label>
-                    <input type="text" name="storage" class="form-control" placeholder="-">
+                    <label class="form-label fw-semibold">Penyimpanan (Storage)</label>
+                    <select name="storage" class="form-select">
+                        <option value="-">-</option>
+                        
+                        <!-- Khusus Tablet / Internal Storage -->
+                        <option value="64 GB">64 GB</option>
+                        <option value="128 GB">128 GB</option>
+                        <option value="256 GB">256 GB</option>
+                        <option value="512 GB">512 GB</option>
+
+                        <!-- SSD -->
+                        <option value="128 GB SSD">128 GB SSD</option>
+                        <option value="256 GB SSD">256 GB SSD</option>
+                        <option value="512 GB SSD">512 GB SSD</option>
+                        <option value="1 TB SSD">1 TB SSD</option>
+
+                        <!-- HDD -->
+                        <option value="128 GB HDD">128 GB HDD</option>
+                        <option value="256 GB HDD">256 GB HDD</option>
+                        <option value="512 GB HDD">512 GB HDD</option>
+                        <option value="1 TB HDD">1 TB HDD</option>
+                        <option value="2 TB HDD">2 TB HDD</option>
+                    </select>
                 </div>
             </div>
 

@@ -1,0 +1,217 @@
+{% extends 'base.html' %}
+
+{% block content %}
+<style>
+    .sticker-wrapper {
+        background-color: #f8fafc;
+        border: 1px dashed #cbd5e1;
+        border-radius: 12px;
+        padding: 1.25rem;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+    }
+    /* Desain Stiker Label Zebra 90mm (Sama persis DMS, warna Ungu Warehouse) */
+    .label-sticker-90mm {
+        width: 340px;
+        border: 2px solid #000000;
+        background: #ffffff;
+        color: #000000;
+        font-family: Arial, Helvetica, sans-serif;
+        box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
+    }
+    .label-sticker-header {
+        background-color: #6b21a8;
+        color: #ffffff;
+        padding: 6px 10px;
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        border-bottom: 2px solid #000000;
+        -webkit-print-color-adjust: exact;
+        print-color-adjust: exact;
+    }
+    .label-logo-circle {
+        width: 26px;
+        height: 26px;
+        background: #ffffff;
+        color: #d32f2f;
+        border-radius: 50%;
+        font-weight: 900;
+        font-size: 14px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        flex-shrink: 0;
+        border: 1px solid #000;
+    }
+    .label-sticker-body {
+        display: flex;
+    }
+    .label-sticker-table {
+        width: 68%;
+        border-collapse: collapse;
+        font-size: 11px;
+    }
+    .label-sticker-table td {
+        border-bottom: 1px solid #000000;
+        border-right: 1px solid #000000;
+        padding: 4px 6px;
+        font-weight: bold;
+    }
+    .label-sticker-table tr:last-child td {
+        border-bottom: none;
+    }
+    .label-sticker-qr {
+        width: 32%;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        padding: 6px;
+        text-align: center;
+    }
+    .label-sticker-qr img {
+        width: 82px;
+        height: 82px;
+    }
+
+    @media print {
+        body * { visibility: hidden; }
+        #printableSticker, #printableSticker * { visibility: visible; }
+        #printableSticker {
+            position: fixed;
+            left: 0;
+            top: 0;
+            box-shadow: none;
+            margin: 0;
+        }
+    }
+</style>
+
+<div class="container-fluid py-3">
+    <!-- TOP ACTION BAR -->
+    <div class="d-flex justify-content-between align-items-center mb-3">
+        <a href="{{ url_for('index_wh') }}" class="btn btn-outline-secondary btn-sm bg-white shadow-sm px-3 py-2 fw-semibold">
+            ← Kembali ke Dashboard Warehouse
+        </a>
+        <div class="d-flex gap-2">
+            {% if current_user.is_authenticated and current_user.role in ['WH', 'IT', 'Admin'] %}
+                <a href="{{ url_for('edit_wh', id=asset.id) }}" class="btn btn-outline-primary btn-sm bg-white shadow-sm px-3 py-2 fw-bold">
+                    ✏️ Edit Asset W/H
+                </a>
+            {% endif %}
+            <button type="button" onclick="window.print()" class="btn btn-warning btn-sm fw-bold shadow-sm px-3 py-2">
+                🖨️ Cetak Stiker Label W/H
+            </button>
+        </div>
+    </div>
+
+    <!-- CARD DETAIL (LAYOUT SAMA PERSIS DMS) -->
+    <div class="card border-0 shadow-sm rounded-3">
+        <div class="card-header bg-white border-bottom py-3 px-4 d-flex justify-content-between align-items-center">
+            <h5 class="mb-0 fw-bold" style="color: #6b21a8;">
+                🏭 Detail Asset Warehouse: {{ asset.asset_tag }}
+            </h5>
+            {% if asset.status == 'OK' %}
+                <span class="badge bg-success px-3 py-2">OK</span>
+            {% elif asset.status == 'NG' %}
+                <span class="badge bg-danger px-3 py-2">NG</span>
+            {% else %}
+                <span class="badge bg-warning text-dark px-3 py-2">{{ asset.status }}</span>
+            {% endif %}
+        </div>
+
+        <div class="card-body p-4">
+            <div class="row align-items-center g-4">
+                <!-- KOLOM KIRI: DETAIL DATA -->
+                <div class="col-12 col-lg-7">
+                    <table class="table table-borderless mb-0" style="font-size: 0.95rem;">
+                        <tr>
+                            <td class="text-muted fw-bold py-2" style="width: 35%;">Nama Asset</td>
+                            <td class="fw-bold text-dark py-2">: {{ asset.name }}</td>
+                        </tr>
+                        <tr>
+                            <td class="text-muted fw-bold py-2">No Asset / Tag</td>
+                            <td class="fw-bold py-2">: <span style="color: #6b21a8;">{{ asset.asset_tag }}</span></td>
+                        </tr>
+                        <tr>
+                            <td class="text-muted fw-bold py-2">Kategori</td>
+                            <td class="py-2">: <span class="badge bg-secondary">{{ asset.category or 'Warehouse' }}</span></td>
+                        </tr>
+                        <tr>
+                            <td class="text-muted fw-bold py-2">Spek / Dimensi</td>
+                            <td class="fw-semibold py-2">: {{ asset.serial_number or '-' }}</td>
+                        </tr>
+                        <tr>
+                            <td class="text-muted fw-bold py-2">Jumlah Unit</td>
+                            <td class="fw-semibold py-2">: {{ asset.ok_qty }} / {{ asset.unit_qty }} Unit</td>
+                        </tr>
+                        <tr>
+                            <td class="text-muted fw-bold py-2">Lokasi</td>
+                            <td class="fw-semibold py-2">: {{ asset.location or 'W/H' }}</td>
+                        </tr>
+                        <tr>
+                            <td class="text-muted fw-bold py-2">Maker / Merk</td>
+                            <td class="fw-semibold py-2">: {{ asset.maker or '-' }}</td>
+                        </tr>
+                        <tr>
+                            <td class="text-muted fw-bold py-2">Date Purch</td>
+                            <td class="fw-semibold py-2">: {{ asset.purchase_date or '-' }}</td>
+                        </tr>
+                        <tr>
+                            <td class="text-muted fw-bold py-2">Remark / Catatan</td>
+                            <td class="text-muted py-2">: {{ asset.notes or '-' }}</td>
+                        </tr>
+                    </table>
+                </div>
+
+                <!-- KOLOM KANAN: PREVIEW STIKER LABEL WAREHOUSE (90mm) -->
+                <div class="col-12 col-lg-5">
+                    <div class="sticker-wrapper">
+                        <small class="text-muted fw-semibold mb-2">Preview Stiker Label Asset Warehouse (90mm):</small>
+
+                        <div id="printableSticker" class="label-sticker-90mm">
+                            <div class="label-sticker-header">
+                                <div class="label-logo-circle">W</div>
+                                <div style="line-height: 1.2;">
+                                    <div style="font-size: 11px; font-weight: 800; letter-spacing: 0.3px;">PT. SANGWAN DINASINDO</div>
+                                    <div style="font-size: 9px; opacity: 0.95; font-weight: 700;">ASSET WAREHOUSE</div>
+                                </div>
+                            </div>
+                            <div class="label-sticker-body">
+                                <table class="label-sticker-table">
+                                    <tr>
+                                        <td style="width: 38%;">Nama Asset</td>
+                                        <td>: {{ asset.name[:22] }}</td>
+                                    </tr>
+                                    <tr>
+                                        <td>Date Purch</td>
+                                        <td>: {{ asset.purchase_date or '-' }}</td>
+                                    </tr>
+                                    <tr>
+                                        <td>Spek</td>
+                                        <td>: {{ (asset.serial_number or '-')[:22] }}</td>
+                                    </tr>
+                                    <tr>
+                                        <td>No Asset</td>
+                                        <td>: {{ asset.asset_tag }}</td>
+                                    </tr>
+                                    <tr>
+                                        <td>Up date</td>
+                                        <td>: {{ current_update_date }}</td>
+                                    </tr>
+                                </table>
+                                <div class="label-sticker-qr">
+                                    <img src="data:image/png;base64,{{ qr_code }}" alt="QR Code">
+                                    <div style="font-size: 8.5px; font-weight: bold; margin-top: 2px;">{{ asset.asset_tag }}</div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

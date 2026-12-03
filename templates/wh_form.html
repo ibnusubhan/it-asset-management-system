@@ -1,0 +1,78 @@
+{% extends 'base.html' %}
+
+{% block content %}
+<div class="container py-4">
+    <div class="card shadow-sm border-0 col-md-9 mx-auto">
+        <div class="card-header bg-primary text-white fw-bold">
+            {{ '✏️ Edit Data Asset Warehouse' if asset else '➕ Tambah Asset Warehouse Baru' }}
+        </div>
+        <div class="card-body p-4">
+            <form method="POST">
+                <div class="row g-3">
+                    <div class="col-md-4">
+                        <label class="form-label fw-semibold">Tag Aset W/H *</label>
+                        <input type="text" name="asset_tag" class="form-control" value="{{ asset.asset_tag if asset else '' }}" placeholder="Contoh: WH-009" required>
+                    </div>
+                    <div class="col-md-8">
+                        <label class="form-label fw-semibold">Nama Item / Rak / Box *</label>
+                        <input type="text" name="name" class="form-control" value="{{ asset.name if asset else '' }}" placeholder="Contoh: RAK HIJAU TINGGI STOPPER" required>
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label fw-semibold">Kategori *</label>
+                        <select name="category" class="form-select" required>
+                            {% set curr_cat = asset.category if asset else '' %}
+                            <option value="Rak Warehouse" {% if curr_cat == 'Rak Warehouse' %}selected{% endif %}>Rak Warehouse</option>
+                            <option value="Box & Container" {% if curr_cat == 'Box & Container' %}selected{% endif %}>Box & Container</option>
+                            <option value="Pallet" {% if curr_cat == 'Pallet' %}selected{% endif %}>Pallet</option>
+                            <option value="Material Handling" {% if curr_cat == 'Material Handling' %}selected{% endif %}>Material Handling</option>
+                            <option value="Peralatan Warehouse" {% if curr_cat == 'Peralatan Warehouse' %}selected{% endif %}>Peralatan Warehouse</option>
+                        </select>
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label fw-semibold">Lokasi</label>
+                        <input type="text" name="location" class="form-control" value="{{ asset.location if asset else 'W/H' }}">
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label fw-semibold">Dimensi / Serial Number</label>
+                        <input type="text" name="serial_number" class="form-control" value="{{ asset.serial_number if asset else '-' }}" placeholder="600 x 400 x 250mm">
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label fw-semibold">Total Unit</label>
+                        <input type="number" name="unit_qty" class="form-control" value="{{ asset.unit_qty if asset else 1 }}" min="1">
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label fw-semibold">Unit OK</label>
+                        <input type="number" name="ok_qty" class="form-control" value="{{ asset.ok_qty if asset else 1 }}" min="0">
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label fw-semibold">Maker / Supplier</label>
+                        <input type="text" name="maker" class="form-control" value="{{ asset.maker if asset else '-' }}" placeholder="PT. UJT">
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label fw-semibold">Status</label>
+                        {% set curr_st = asset.status if asset else 'OK' %}
+                        <select name="status" class="form-select">
+                            <option value="OK" {% if curr_st == 'OK' %}selected{% endif %}>OK</option>
+                            <option value="OFF" {% if curr_st == 'OFF' %}selected{% endif %}>OFF</option>
+                            <option value="Repair" {% if curr_st == 'Repair' %}selected{% endif %}>Repair</option>
+                            <option value="NG" {% if curr_st == 'NG' %}selected{% endif %}>NG</option>
+                        </select>
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label fw-semibold">Tgl / Purch Order</label>
+                        <input type="text" name="purchase_date" class="form-control" value="{{ asset.purchase_date if asset else '-' }}" placeholder="2025-03-07">
+                    </div>
+                    <div class="col-md-8">
+                        <label class="form-label fw-semibold">Remark / Catatan</label>
+                        <input type="text" name="notes" class="form-control" value="{{ asset.notes if asset else '' }}" placeholder="Keterangan tambahan...">
+                    </div>
+                </div>
+                <div class="d-flex justify-content-between mt-4">
+                    <a href="{{ url_for('index_wh') }}" class="btn btn-secondary">Batal</a>
+                    <button type="submit" class="btn btn-primary fw-bold">💾 Simpan Data W/H</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}

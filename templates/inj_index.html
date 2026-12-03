@@ -1,0 +1,219 @@
+{% extends 'base.html' %}
+
+{% block content %}
+<link rel="stylesheet" href="https://cdn.datatables.net/1.13.6/css/dataTables.bootstrap5.min.css">
+<style>
+    div.dataTables_wrapper div.dataTables_filter {
+        display: none;
+    }
+    div.dataTables_wrapper div.dataTables_length select {
+        width: auto;
+        display: inline-block;
+    }
+    .page-item.active .page-link {
+        background-color: #0f766e;
+        border-color: #0f766e;
+        color: #fff;
+    }
+    .page-link {
+        color: #0f766e;
+    }
+</style>
+
+<div class="mb-4">
+    <h3 class="fw-bold mb-0">⚙️ Dashboard Asset Injection Molding</h3>
+    <small class="text-muted">Kelola inventaris mesin injection, hoist, robotic, chiller, hopper dryer, conveyor, dan peralatan produksi Injection.</small>
+</div>
+
+<!-- KARTU RINGKASAN STATUS & NILAI ASET -->
+<div class="row g-3 mb-4">
+    <div class="col-6 col-md-4 col-xl">
+        <div class="card border-0 text-white shadow-sm rounded-3 h-100" style="background-color: #0f766e;">
+            <div class="card-body">
+                <div class="small fw-bold text-uppercase opacity-75">Total Asset Injection</div>
+                <h2 class="fw-bold mb-0 mt-1">{{ total_inj }}</h2>
+            </div>
+        </div>
+    </div>
+    <div class="col-6 col-md-4 col-xl">
+        <div class="card border-0 bg-success text-white shadow-sm rounded-3 h-100">
+            <div class="card-body">
+                <div class="small fw-bold text-uppercase opacity-75">Kondisi OK / Pakai</div>
+                <h2 class="fw-bold mb-0 mt-1">{{ ok_count }}</h2>
+            </div>
+        </div>
+    </div>
+    <div class="col-6 col-md-4 col-xl">
+        <div class="card border-0 bg-warning text-dark shadow-sm rounded-3 h-100">
+            <div class="card-body">
+                <div class="small fw-bold text-uppercase opacity-75">Repair / OFF</div>
+                <h2 class="fw-bold mb-0 mt-1">{{ repair_count }}</h2>
+            </div>
+        </div>
+    </div>
+    <div class="col-6 col-md-6 col-xl">
+        <div class="card border-0 bg-danger text-white shadow-sm rounded-3 h-100">
+            <div class="card-body">
+                <div class="small fw-bold text-uppercase opacity-75">Kondisi NG / Disposal</div>
+                <h2 class="fw-bold mb-0 mt-1">{{ ng_count }}</h2>
+            </div>
+        </div>
+    </div>
+    <div class="col-12 col-md-6 col-xl-3">
+        <div class="card border-0 bg-dark text-white shadow-sm rounded-3 h-100">
+            <div class="card-body">
+                <div class="small fw-bold text-uppercase opacity-75">Total Nilai Aset Injection</div>
+                <h4 class="fw-bold mb-0 mt-2">Rp {{ "{:,.0f}".format(total_amount or 0).replace(',', '.') }}</h4>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- TABEL DAFTAR ASSET INJECTION -->
+<div class="card shadow-sm border-0 rounded-3">
+    <div class="card-header bg-white py-3 border-bottom d-flex flex-wrap justify-content-between align-items-center gap-2">
+        <h5 class="mb-0 fw-bold text-dark">Daftar Inventaris Asset Injection</h5>
+
+        <div class="d-flex flex-wrap gap-2 align-items-center">
+            <a href="/injection/labels/batch" class="btn btn-sm fw-bold text-white" style="background-color: #0f766e;">
+                🖨️ Cetak Label Injection (A4)
+            </a>
+
+            {% if current_user.role in ['INJ', 'IT', 'Admin'] %}
+                <form action="/injection/import" method="POST" enctype="multipart/form-data" class="d-flex gap-1 align-items-center">
+                    <input type="file" name="excel_file" accept=".xlsx,.xls" class="form-control form-control-sm" style="max-width: 195px;" required>
+                    <button type="submit" class="btn btn-outline-primary btn-sm fw-bold text-nowrap">📥 Import Excel</button>
+                </form>
+
+                <a href="/injection/add" class="btn btn-primary btn-sm fw-bold text-nowrap">+ Tambah Asset</a>
+            {% else %}
+                <span class="badge bg-secondary p-2">👁️ Mode Lihat (Read-Only)</span>
+            {% endif %}
+        </div>
+    </div>
+
+    <div class="card-body">
+        <!-- FILTER PENCARIAN CUSTOM -->
+        <div class="row g-2 mb-3">
+            <div class="col-md-5">
+                <input type="text" id="searchInput" class="form-control form-control-sm" placeholder="🔍 Cari No Asset, Nama Mesin/Alat, Spek, Maker, atau Lokasi...">
+            </div>
+            <div class="col-md-4">
+                <select id="catFilter" class="form-select form-select-sm">
+                    <option value="">-- Semua Kategori Injection --</option>
+                    {% for c in categories %}
+                    <option value="{{ c.category }}">{{ c.category }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="col-md-3">
+                <select id="statusFilter" class="form-select form-select-sm">
+                    <option value="">-- Semua Status --</option>
+                    <option value="OK">OK</option>
+                    <option value="Repair">Repair</option>
+                    <option value="OFF">OFF</option>
+                    <option value="NG">NG</option>
+                </select>
+            </div>
+        </div>
+
+        <div class="table-responsive">
+            <table class="table table-hover align-middle small mb-0 w-100" id="injTable">
+                <thead class="table-light">
+                    <tr>
+                        <th>NO ASSET</th>
+                        <th>NAMA ASSET</th>
+                        <th>KATEGORI</th>
+                        <th>SPEK / SERIAL NO</th>
+                        <th>MAKER</th>
+                        <th>LOKASI</th>
+                        <th class="text-end">AMOUNT</th>
+                        <th class="text-center">STATUS</th>
+                        <th class="text-center">AKSI</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for a in assets %}
+                    <tr>
+                        <td class="fw-bold text-nowrap" style="color: #0f766e;">{{ a.asset_tag }}</td>
+                        <td class="fw-semibold">{{ a.name }}</td>
+                        <td><span class="badge bg-secondary">{{ a.category }}</span></td>
+                        <td>{{ a.model_spec or '-' }}</td>
+                        <td>{{ a.maker or '-' }}</td>
+                        <td>{{ a.location or '-' }}</td>
+                        <td class="text-end text-nowrap fw-semibold">
+                            {% if a.amount and a.amount > 0 %}
+                                Rp {{ "{:,.0f}".format(a.amount).replace(',', '.') }}
+                            {% else %}
+                                <span class="text-muted">-</span>
+                            {% endif %}
+                        </td>
+                        <td class="text-center">
+                            {% if a.status == 'OK' %}
+                                <span class="badge bg-success">OK</span>
+                            {% elif a.status == 'NG' %}
+                                <span class="badge bg-danger">NG</span>
+                            {% else %}
+                                <span class="badge bg-warning text-dark">{{ a.status }}</span>
+                            {% endif %}
+                        </td>
+                        <td class="text-center text-nowrap">
+                            <a href="/injection/asset/{{ a.id }}" class="btn btn-outline-secondary btn-sm" title="Detail & QR">🔍 QR</a>
+                            {% if current_user.role in ['INJ', 'IT', 'Admin'] %}
+                                <a href="/injection/edit/{{ a.id }}" class="btn btn-warning btn-sm" title="Edit">✏️</a>
+                                <a href="/injection/delete/{{ a.id }}" onclick="return confirm('Hapus asset Injection {{ a.asset_tag }}?')" class="btn btn-danger btn-sm" title="Hapus">🗑️</a>
+                            {% endif %}
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<!-- jQuery & DataTables JS -->
+<script src="https://code.jquery.com/jquery-3.7.0.min.js"></script>
+<script src="https://cdn.datatables.net/1.13.6/js/jquery.dataTables.min.js"></script>
+<script src="https://cdn.datatables.net/1.13.6/js/dataTables.bootstrap5.min.js"></script>
+
+<script>
+$(document).ready(function () {
+    const table = $('#injTable').DataTable({
+        pageLength: 10,
+        lengthMenu: [[10, 25, 50, 100, -1], [10, 25, 50, 100, "Semua"]],
+        order: [],
+        columnDefs: [
+            { orderable: false, targets: [8] }
+        ],
+        language: {
+            lengthMenu: "Tampilkan _MENU_ data",
+            zeroRecords: "Data Asset Injection tidak ditemukan",
+            info: "Menampilkan _START_ - _END_ dari _TOTAL_ asset",
+            infoEmpty: "Belum ada data Asset Injection",
+            infoFiltered: "(disaring dari _MAX_ total asset)",
+            paginate: {
+                first: "Awal",
+                last: "Akhir",
+                next: "Next ›",
+                previous: "‹ Prev"
+            }
+        }
+    });
+
+    $('#searchInput').on('keyup', function () {
+        table.search(this.value).draw();
+    });
+
+    $('#catFilter').on('change', function () {
+        const val = $.fn.dataTable.util.escapeRegex(this.value);
+        table.column(2).search(val ? '^' + val + '$' : '', true, false).draw();
+    });
+
+    $('#statusFilter').on('change', function () {
+        const val = $.fn.dataTable.util.escapeRegex(this.value);
+        table.column(7).search(val ? '^' + val + '$' : '', true, false).draw();
+    });
+});
+</script>
+{% endblock %}

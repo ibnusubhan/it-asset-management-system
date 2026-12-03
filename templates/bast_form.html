@@ -1,0 +1,46 @@
+{% extends 'base.html' %}
+
+{% block content %}
+<div class="row justify-content-center">
+    <div class="col-md-8">
+        <div class="card shadow-sm border-0">
+            <div class="card-header bg-primary text-white py-3">
+                <h5 class="card-title mb-0 fw-bold">📄 Cetak Berita Acara Serah Terima (BAST)</h5>
+            </div>
+            <div class="card-body p-4">
+                <p class="text-muted mb-4">Pilih perangkat yang sedang digunakan oleh karyawan untuk mencetak formulir BAST resmi.</p>
+                
+                <form id="bastForm" onsubmit="generateBast(event)">
+                    <div class="mb-4">
+                        <label class="form-label fw-semibold">Pilih Aset & Pengguna *</label>
+                        <select id="selectedAsset" class="form-select form-select-lg" required>
+                            <option value="">-- Pilih Aset (Tag - Nama Perangkat - Pemakai) --</option>
+                            {% for ast in assets %}
+                                <option value="{{ ast.id }}">
+                                    [{{ ast.asset_tag }}] {{ ast.asset_name }} — Dipakai: {{ ast.emp_name }} ({{ ast.department }})
+                                </option>
+                            {% endfor %}
+                        </select>
+                    </div>
+
+                    <div class="d-grid gap-2">
+                        <button type="submit" class="btn btn-primary btn-lg fw-bold">
+                            🖨️ Buka & Cetak Dokumen BAST
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+function generateBast(event) {
+    event.preventDefault();
+    var assetId = document.getElementById('selectedAsset').value;
+    if (assetId) {
+        window.open('/assets/bast/' + assetId, '_blank');
+    }
+}
+</script>
+{% endblock %}

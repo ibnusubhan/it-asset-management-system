@@ -1,0 +1,48 @@
+{% extends 'base.html' %}
+
+{% block content %}
+<div class="container-fluid py-3">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <div>
+            <h2 class="fw-bold fs-3 mb-1">📥 Import Master Excel Aset General (GA)</h2>
+            <p class="text-muted mb-0">Upload file Master Excel Aktiva untuk memperbarui database Aset GA secara massal.</p>
+        </div>
+        <a href="/ga" class="btn btn-outline-secondary btn-sm">← Kembali ke Dashboard GA</a>
+    </div>
+
+    <div class="row g-4">
+        <!-- PETUNJUK IMPORT -->
+        <div class="col-md-5">
+            <div class="card border-0 shadow-sm h-100">
+                <div class="card-body">
+                    <h5 class="fw-bold mb-3">📄 Ketentuan File Master:</h5>
+                    <ul class="lh-lg small text-secondary ps-3">
+                        <li>File yang di-upload harus berupa file Master Excel (<strong>Aktiva PT. SWD 2026.xls / .xlsx</strong>).</li>
+                        <li>Sistem otomatis membaca sheet <strong>`ASSET 2026`</strong>.</li>
+                        <li>Sistem otomatis menyaring barang IT, Kamera, dan Tablet Xiaomi.</li>
+                        <li>Sistem otomatis memetakan kondisi barang (Baik -> <em>In Use</em>, Rusak -> <em>Damaged</em>, Repair -> <em>Repair</em>).</li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+
+        <!-- FORM UPLOAD -->
+        <div class="col-md-7">
+            <div class="card border-0 shadow-sm h-100">
+                <div class="card-body p-4">
+                    <form method="POST" action="/ga/import" enctype="multipart/form-data">
+                        <div class="mb-4">
+                            <label class="form-label fw-bold">Pilih File Master Excel (.xls / .xlsx):</label>
+                            <input class="form-control form-control-lg" type="file" name="file" accept=".xls,.xlsx" required>
+                        </div>
+                        <div class="alert alert-warning small border-0 mb-4">
+                            ⚠️ <strong>Perhatian:</strong> Meng-import file baru akan menggantikan/memperbarui data Aset GA di database.
+                        </div>
+                        <button type="submit" class="btn btn-primary btn-lg w-100 fw-bold">🚀 Proses Import Master Data GA</button>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

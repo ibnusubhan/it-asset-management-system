@@ -1,0 +1,49 @@
+{% extends 'base.html' %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <div>
+        <h2 class="fw-bold fs-3 mb-1">📥 Import Data Master Karyawan</h2>
+        <p class="text-muted mb-0">Unggah file Excel (.xlsx / .xls) data master karyawan.</p>
+    </div>
+    <a href="/employees" class="btn btn-outline-secondary btn-sm fw-semibold">&laquo; Kembali ke Data Karyawan</a>
+</div>
+
+<div class="row justify-content-center">
+    <div class="col-md-8">
+        <!-- DOWNLOAD TEMPLATE -->
+        <div class="card shadow-sm border-0 mb-4">
+            <div class="card-body p-4 bg-light rounded border">
+                <div class="d-flex align-items-center justify-content-between">
+                    <div>
+                        <h6 class="fw-bold mb-1 text-primary">📌 Unduh Template Excel Karyawan</h6>
+                        <small class="text-muted">Format standar kolom: <code>emp_code</code> (NIP/ID), <code>full_name</code>, <code>department</code>, <code>phone</code>.</small>
+                    </div>
+                    <a href="{{ url_for('download_template_employees') }}" class="btn btn-outline-primary btn-sm fw-bold">📄 Unduh Template (.xlsx)</a>
+                </div>
+            </div>
+        </div>
+
+        <!-- UPLOAD FORM -->
+        <div class="card shadow-sm border-0">
+            <div class="card-header bg-white py-3 border-bottom">
+                <h6 class="mb-0 fw-bold">📤 Upload File Excel Karyawan</h6>
+            </div>
+            <div class="card-body p-4">
+                <form action="{{ url_for('import_employees') }}" method="POST" enctype="multipart/form-data">
+                    <div class="mb-3">
+                        <label for="excel_file" class="form-label fw-semibold">Pilih File (.xlsx / .xls)</label>
+                        <input type="file" class="form-control" id="excel_file" name="excel_file" accept=".xlsx, .xls" required>
+                    </div>
+                    <div class="alert alert-info py-2 px-3 small mb-4">
+                        💡 <strong>Info:</strong> Kolom <code>emp_code</code> (NIP/ID) dan <code>full_name</code> wajib diisi. Jika NIP/ID sudah terdaftar, data nama/dept akan otomatis diperbarui.
+                    </div>
+                    <div class="d-grid gap-2">
+                        <button type="submit" class="btn btn-primary fw-bold">🚀 Proses Import Karyawan</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

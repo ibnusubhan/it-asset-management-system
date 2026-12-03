@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Cetak Label Massal GA - A4 Grid</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <style>
+        body {
+            background-color: #f4f6f9;
+            font-family: Arial, Helvetica, sans-serif;
+        }
+
+        /* LAYOUT GRID 2 KOLOM (10 LABEL PER LEMBAR A4) */
+        .label-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 10px 16px;
+            max-width: 200mm;
+            margin: 0 auto;
+        }
+
+        /* CARD LABEL HIJAU GA */
+        .ga-label-card {
+            width: 95mm;
+            border: 2px solid #000;
+            background-color: #ffffff;
+            box-sizing: border-box;
+            font-size: 8pt;
+            /* CEGAH LABEL TERPOTONG DI BATAS HALAMAN A4 */
+            page-break-inside: avoid;
+            break-inside: avoid;
+        }
+
+        /* HEADER HIJAU PERUSAHAAN */
+        .ga-label-header {
+            background-color: #009944 !important;
+            color: #ffffff;
+            display: flex;
+            align-items: center;
+            border-bottom: 2px solid #000;
+            padding: 3px 6px;
+            -webkit-print-color-adjust: exact;
+            print-color-adjust: exact;
+        }
+
+        .ga-logo-box {
+            width: 24px;
+            height: 24px;
+            background-color: #fff;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin-right: 6px;
+            flex-shrink: 0;
+            border: 1px solid #000;
+        }
+
+        .ga-header-title {
+            font-weight: bold;
+            font-size: 6.8pt;
+            line-height: 1.15;
+            text-transform: uppercase;
+        }
+
+        /* TABEL DATA ASET */
+        .ga-label-table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+
+        .ga-label-table td {
+            border-bottom: 1px solid #000;
+            padding: 2px 5px;
+            vertical-align: middle;
+            color: #000;
+            font-weight: 600;
+            font-size: 8pt;
+        }
+
+        .ga-label-table tr:last-child td {
+            border-bottom: none;
+        }
+
+        .ga-label-table td.label-key {
+            width: 30%;
+            border-right: 1px solid #000;
+            white-space: nowrap;
+            background-color: #ffffff;
+        }
+
+        .ga-label-table td.label-val {
+            width: 70%;
+            word-break: break-word;
+        }
+
+        /* CSS KHUSUS PRINT A4 */
+        @media print {
+            @page {
+                size: A4 portrait;
+                margin: 8mm 6mm;
+            }
+
+            html, body {
+                background: #fff;
+                margin: 0 !important;
+                padding: 0 !important;
+            }
+
+            .no-print {
+                display: none !important;
+            }
+
+            .label-grid {
+                max-width: 100% !important;
+                gap: 5mm 7mm !important;
+            }
+        }
+    </style>
+</head>
+<body class="py-4">
+
+<!-- KONTROL FILTER & PRINT (TIDAK IKUT DICETAK) -->
+<div class="container no-print mb-4">
+    <div class="card shadow-sm border-0 p-3">
+        <form method="GET" action="/ga/labels/batch" class="row g-2 align-items-center">
+            <div class="col-md-4">
+                <label class="form-label mb-1 fw-bold small">Filter Kategori GA:</label>
+                <select name="category" class="form-select form-select-sm" onchange="this.form.submit()">
+                    <option value="">-- Semua Kategori GA --</option>
+                    {% for cat in categories %}
+                    <option value="{{ cat.category }}" {% if selected_category == cat.category %}selected{% endif %}>
+                        {{ cat.category }}
+                    </option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="col-md-4">
+                <label class="form-label mb-1 fw-bold small">Pencarian Nama / No Asset:</label>
+                <input type="text" name="search" class="form-control form-control-sm" placeholder="Contoh: Meja, A.01..." value="{{ search_query or '' }}">
+            </div>
+            <div class="col-md-4 d-flex align-items-end gap-2 mt-4">
+                <button type="submit" class="btn btn-primary btn-sm fw-bold">🔍 Filter</button>
+                <a href="/ga/labels/batch" class="btn btn-outline-secondary btn-sm">Reset</a>
+                <button type="button" onclick="window.print()" class="btn btn-success btn-sm fw-bold ms-auto">🖨️ Cetak ({{ assets|length }} Label)</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- GRID LABEL GA SIAP CETAK (OTOMATIS MASUK A4) -->
+<div class="label-grid">
+    {% for asset in assets %}
+    <div class="ga-label-card">
+        <div class="ga-label-header">
+            <div class="ga-logo-box">
+                <span class="fw-bold text-danger fs-6">W</span>
+            </div>
+            <div class="ga-header-title">
+                PT. SANGWAN DINASINDO<br>Asset GA
+            </div>
+        </div>
+
+       <table class="ga-label-table">
+            <tr>
+                <td class="label-key">Nama Asset</td>
+                <td class="label-val">: {{ asset.name }}</td>
+                <!-- KOLOM QR CODE DI SEBELAH KANAN -->
+                <td rowspan="5" style="width: 22mm; text-align: center; vertical-align: middle; border-left: 1px solid #000; padding: 2px; background: #fff;">
+                    {% if asset.qr_code %}
+                        <img src="data:image/png;base64,{{ asset.qr_code }}" alt="QR Code" style="width: 18mm; height: 18mm; display: block; margin: 0 auto;">
+                        <div style="font-size: 5.5pt; font-weight: bold; margin-top: 1px;">{{ asset.asset_tag }}</div>
+                    {% endif %}
+                </td>
+            </tr>
+            <tr>
+                <td class="label-key">Date Purch</td>
+                <td class="label-val">: {{ asset.purchase_date or '-' }}</td>
+            </tr>
+            <tr>
+                <td class="label-key">No Asset</td>
+                <td class="label-val">: {{ asset.asset_tag }}</td>
+            </tr>
+            <tr>
+                <td class="label-key">Lokasi</td>
+                <td class="label-val">: {{ asset.location or '-' }}</td>
+            </tr>
+            <tr>
+                <td class="label-key">Up date</td>
+                <td class="label-val">: {{ current_update_date or 'Desember_2026' }}</td>
+            </tr>
+        </table>
+    </div>
+    {% else %}
+    <div class="col-12 text-center py-5 no-print">
+        <p class="text-muted">Tidak ada data aset GA yang sesuai dengan filter.</p>
+    </div>
+    {% endfor %}
+</div>
+
+</body>
+</html>

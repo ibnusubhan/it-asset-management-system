@@ -1,0 +1,119 @@
+{% extends 'base.html' %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <div>
+        <h2 class="fw-bold fs-3 mb-1">👤 Profil & Riwayat Aset Karyawan</h2>
+        <p class="text-muted mb-0">Rincian perangkat IT yang digunakan oleh karyawan.</p>
+    </div>
+    <a href="{{ url_for('employees') }}" class="btn btn-outline-secondary btn-sm fw-semibold">
+        &laquo; Kembali ke Data Karyawan
+    </a>
+</div>
+
+<!-- KARTU INFORMASI KARYAWAN -->
+<div class="card shadow-sm border-0 mb-4">
+    <div class="card-body p-4 bg-primary text-white rounded">
+        <div class="row align-items-center">
+            <div class="col-md-8">
+                <span class="badge bg-light text-primary mb-2 fs-6">{{ employee.emp_code }}</span>
+                <h3 class="fw-bold mb-1">{{ employee.full_name }}</h3>
+                <p class="mb-0 text-white-50">
+                    🏢 Departemen: <strong>{{ employee.department }}</strong> | 
+                    📞 No. Telp: <strong>{{ employee.phone or '-' }}</strong>
+                </p>
+            </div>
+            <div class="col-md-4 text-md-end mt-3 mt-md-0">
+                <div class="p-3 bg-white bg-opacity-10 rounded text-center">
+                    <small class="d-block text-white-50">Total Aset Dipegang Saat Ini</small>
+                    <span class="fs-2 fw-bold">{{ current_assets|length }} Unit</span>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row g-4">
+    <!-- TABEL 1: ASET YANG SEDANG DIPEGANG (AKTIF) -->
+    <div class="col-12">
+        <div class="card shadow-sm border-0">
+            <div class="card-header bg-white py-3 border-bottom d-flex justify-content-between align-items-center">
+                <h6 class="mb-0 fw-bold text-success">💻 Aset Aktif Saat Ini (Sedang Digunakan)</h6>
+            </div>
+            <div class="card-body p-0">
+                <div class="table-responsive">
+                    <table class="table table-hover align-middle mb-0 text-nowrap">
+                        <thead class="table-light">
+                            <tr>
+                                <th class="ps-3">Tag Aset</th>
+                                <th>Nama Perangkat</th>
+                                <th>Kategori</th>
+                                <th>Serial Number</th>
+                                <th>Status</th>
+                                <th class="text-center">Aksi</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for ast in current_assets %}
+                            <tr>
+                                <td class="ps-3 fw-bold">{{ ast.asset_tag }}</td>
+                                <td>{{ ast.name }}</td>
+                                <td><span class="badge bg-secondary">{{ ast.category }}</span></td>
+                                <td><code>{{ ast.serial_number or '-' }}</code></td>
+                                <td><span class="badge bg-success">{{ ast.status }}</span></td>
+                                <td class="text-center">
+                                    <a href="/assets/bast/{{ ast.id }}" target="_blank" class="btn btn-sm btn-outline-info fw-semibold">📄 BAST</a>
+                                </td>
+                            </tr>
+                            {% else %}
+                            <tr>
+                                <td colspan="6" class="text-center text-muted py-4">Karyawan ini sedang tidak memegang perangkat IT apa pun.</td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- TABEL 2: RIWAYAT / HISTORI ASET DI MASA LALU -->
+    <div class="col-12">
+        <div class="card shadow-sm border-0">
+            <div class="card-header bg-white py-3 border-bottom">
+                <h6 class="mb-0 fw-bold text-primary">📜 Riwayat Aktivitas & Penggunaan Aset</h6>
+            </div>
+            <div class="card-body p-0">
+                <div class="table-responsive">
+                    <table class="table table-hover align-middle mb-0 text-nowrap">
+                        <thead class="table-light">
+                            <tr>
+                                <th class="ps-3">Tanggal</th>
+                                <th>Tag Aset</th>
+                                <th>Nama Perangkat</th>
+                                <th>Aktivitas</th>
+                                <th>Catatan Log</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for h in history %}
+                            <tr>
+                                <td class="ps-3 text-muted small">{{ h.action_date }}</td>
+                                <td class="fw-bold">{{ h.asset_tag }}</td>
+                                <td>{{ h.asset_name }}</td>
+                                <td><span class="badge bg-info text-dark">{{ h.action }}</span></td>
+                                <td class="small text-muted">{{ h.notes or '-' }}</td>
+                            </tr>
+                            {% else %}
+                            <tr>
+                                <td colspan="5" class="text-center text-muted py-4">Belum ada riwayat penggunaan aset sebelumnya.</td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

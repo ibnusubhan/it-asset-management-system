@@ -1,0 +1,281 @@
+{% extends 'base.html' %}
+
+{% block content %}
+<!-- HEADER -->
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
+    <div>
+        <h3 class="fw-bold mb-0">🗂️ Dashboard Seluruh Aset PT. Sangwan Dinasindo</h3>
+        <small class="text-muted">Rangkuman seluruh inventaris 6 departemen: IT, GA, DMS, Warehouse, QC & Injection.</small>
+    </div>
+    <a href="/export/all-assets" class="btn btn-success fw-bold shadow-sm">
+        📥 Ekspor Excel Seluruh Aset
+    </a>
+</div>
+
+<!-- KARTU RINGKASAN STATUS GLOBAL -->
+<div class="row g-3 mb-3">
+    <div class="col-6 col-md-3">
+        <div class="card border-0 bg-primary text-white shadow-sm rounded-3 h-100">
+            <div class="card-body">
+                <div class="small fw-bold text-uppercase opacity-75">Total Seluruh Aset</div>
+                <h2 class="fw-bold mb-0 mt-1">{{ "{:,}".format(total).replace(',', '.') }}</h2>
+            </div>
+        </div>
+    </div>
+    <div class="col-6 col-md-3">
+        <div class="card border-0 bg-success text-white shadow-sm rounded-3 h-100">
+            <div class="card-body">
+                <div class="small fw-bold text-uppercase opacity-75">In Use / Terpakai</div>
+                <h2 class="fw-bold mb-0 mt-1">{{ "{:,}".format(in_use).replace(',', '.') }}</h2>
+            </div>
+        </div>
+    </div>
+    <div class="col-6 col-md-3">
+        <div class="card border-0 bg-info text-dark shadow-sm rounded-3 h-100">
+            <div class="card-body">
+                <div class="small fw-bold text-uppercase opacity-75">Available / Repair</div>
+                <h2 class="fw-bold mb-0 mt-1">{{ "{:,}".format(available + repair).replace(',', '.') }}</h2>
+            </div>
+        </div>
+    </div>
+    <div class="col-6 col-md-3">
+        <div class="card border-0 bg-danger text-white shadow-sm rounded-3 h-100">
+            <div class="card-body">
+                <div class="small fw-bold text-uppercase opacity-75">Rusak / Damaged</div>
+                <h2 class="fw-bold mb-0 mt-1">{{ "{:,}".format(damaged).replace(',', '.') }}</h2>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- BREAKDOWN JUMLAH PER DEPARTEMEN (KLIK KARTU UNTUK FILTER) -->
+<div class="row g-2 mb-4">
+    <div class="col-4 col-md-2">
+        <a href="/all-assets?domain=IT" class="text-decoration-none">
+            <div class="card border-{{ 'primary border-2' if selected_domain == 'IT' else '0' }} shadow-sm rounded-3 p-2 text-center bg-white">
+                <span class="badge mb-1" style="background-color: #1b365d;">IT Asset</span>
+                <div class="fw-bold fs-5 text-dark">{{ cnt_it }}</div>
+            </div>
+        </a>
+    </div>
+    <div class="col-4 col-md-2">
+        <a href="/all-assets?domain=GA" class="text-decoration-none">
+            <div class="card border-{{ 'success border-2' if selected_domain == 'GA' else '0' }} shadow-sm rounded-3 p-2 text-center bg-white">
+                <span class="badge bg-success mb-1">GA Asset</span>
+                <div class="fw-bold fs-5 text-dark">{{ cnt_ga }}</div>
+            </div>
+        </a>
+    </div>
+    <div class="col-4 col-md-2">
+        <a href="/all-assets?domain=DMS" class="text-decoration-none">
+            <div class="card border-{{ 'warning border-2' if selected_domain == 'DMS' else '0' }} shadow-sm rounded-3 p-2 text-center bg-white">
+                <span class="badge mb-1" style="background-color: #e67e22;">DMS Asset</span>
+                <div class="fw-bold fs-5 text-dark">{{ cnt_dms }}</div>
+            </div>
+        </a>
+    </div>
+    <div class="col-4 col-md-2">
+        <a href="/all-assets?domain=WH" class="text-decoration-none">
+            <div class="card border-{{ 'dark border-2' if selected_domain == 'WH' else '0' }} shadow-sm rounded-3 p-2 text-center bg-white">
+                <span class="badge mb-1" style="background-color: #6f42c1;">WH Asset</span>
+                <div class="fw-bold fs-5 text-dark">{{ cnt_wh }}</div>
+            </div>
+        </a>
+    </div>
+    <div class="col-4 col-md-2">
+        <a href="/all-assets?domain=QC" class="text-decoration-none">
+            <div class="card border-{{ 'danger border-2' if selected_domain == 'QC' else '0' }} shadow-sm rounded-3 p-2 text-center bg-white">
+                <span class="badge bg-danger mb-1">QC Asset</span>
+                <div class="fw-bold fs-5 text-dark">{{ cnt_qc }}</div>
+            </div>
+        </a>
+    </div>
+    <div class="col-4 col-md-2">
+        <a href="/all-assets?domain=INJ" class="text-decoration-none">
+            <div class="card border-{{ 'info border-2' if selected_domain == 'INJ' else '0' }} shadow-sm rounded-3 p-2 text-center bg-white">
+                <span class="badge mb-1" style="background-color: #0f766e;">INJ Asset</span>
+                <div class="fw-bold fs-5 text-dark">{{ cnt_inj }}</div>
+            </div>
+        </a>
+    </div>
+</div>
+
+<!-- TABEL GABUNGAN SELURUH ASET -->
+<div class="card border-0 shadow-sm rounded-3">
+    <div class="card-body">
+        <!-- FORM FILTER & JUMLAH BARIS -->
+        <form method="GET" action="/all-assets" class="row g-2 align-items-center mb-3">
+            <div class="col-md-3">
+                <input type="text" name="search" class="form-control form-control-sm" placeholder="🔍 Cari Tag, Nama, Spek, Lokasi..." value="{{ search }}">
+            </div>
+            <div class="col-md-2">
+                <select name="domain" class="form-select form-select-sm" onchange="this.form.submit()">
+                    <option value="">-- Semua Dept --</option>
+                    <option value="IT" {% if selected_domain == 'IT' %}selected{% endif %}>IT Asset</option>
+                    <option value="GA" {% if selected_domain == 'GA' %}selected{% endif %}>GA Asset</option>
+                    <option value="DMS" {% if selected_domain == 'DMS' %}selected{% endif %}>DMS Asset</option>
+                    <option value="WH" {% if selected_domain == 'WH' %}selected{% endif %}>WH Asset</option>
+                    <option value="QC" {% if selected_domain == 'QC' %}selected{% endif %}>QC Asset</option>
+                    <option value="INJ" {% if selected_domain == 'INJ' %}selected{% endif %}>INJ Asset</option>
+                </select>
+            </div>
+            <div class="col-md-3">
+                <select name="category" class="form-select form-select-sm" onchange="this.form.submit()">
+                    <option value="">-- Semua Kategori --</option>
+                    {% for c in categories %}
+                    <option value="{{ c.category }}" {% if selected_category == c.category %}selected{% endif %}>{{ c.category }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="col-md-2">
+                <select name="status" class="form-select form-select-sm" onchange="this.form.submit()">
+                    <option value="">-- Semua Status --</option>
+                    <option value="In Use" {% if selected_status == 'In Use' %}selected{% endif %}>In Use</option>
+                    <option value="Available" {% if selected_status == 'Available' %}selected{% endif %}>Available</option>
+                    <option value="Repair" {% if selected_status == 'Repair' %}selected{% endif %}>Repair / OFF</option>
+                    <option value="Damaged" {% if selected_status == 'Damaged' %}selected{% endif %}>Damaged</option>
+                </select>
+            </div>
+            <div class="col-md-2 d-flex gap-1">
+                <button type="submit" class="btn btn-primary btn-sm fw-bold flex-grow-1">🔍 Cari</button>
+                <a href="/all-assets" class="btn btn-outline-secondary btn-sm" title="Reset Filter">🔄</a>
+            </div>
+
+            <!-- PILIHAN JUMLAH BARIS PER HALAMAN -->
+            <div class="col-12 d-flex flex-wrap justify-content-between align-items-center mt-2 pt-2 border-top">
+                <div class="d-flex align-items-center gap-2 small">
+                    <span>Tampilkan</span>
+                    <select name="per_page" class="form-select form-select-sm" style="width: auto;" onchange="this.form.submit()">
+                        {% for opt in ['10', '25', '50', '100', 'all'] %}
+                        <option value="{{ opt }}" {% if per_page == opt %}selected{% endif %}>
+                            {{ 'Semua' if opt == 'all' else opt }}
+                        </option>
+                        {% endfor %}
+                    </select>
+                    <span>data per halaman</span>
+                </div>
+                <div class="small text-muted">
+                    Total ditemukan: <b>{{ "{:,}".format(total_filtered).replace(',', '.') }}</b> aset
+                </div>
+            </div>
+        </form>
+
+        <!-- TABEL DATA -->
+        <div class="table-responsive">
+            <table class="table table-hover align-middle small mb-0">
+                <thead class="table-dark">
+                    <tr>
+                        <th>DOMAIN</th>
+                        <th>TAG ASET</th>
+                        <th>NAMA ASET</th>
+                        <th>KATEGORI</th>
+                        <th>SPEK / S/N</th>
+                        <th class="text-center">STATUS</th>
+                        <th>PENGGUNA</th>
+                        <th>LOKASI / AREA</th>
+                        <th class="text-center">AKSI</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for a in assets %}
+                    <tr>
+                        <td>
+                            {% if a.domain == 'IT' %}
+                                <span class="badge" style="background-color: #1b365d;">IT Asset</span>
+                            {% elif a.domain == 'GA' %}
+                                <span class="badge bg-success">GA Asset</span>
+                            {% elif a.domain == 'DMS' %}
+                                <span class="badge" style="background-color: #e67e22;">DMS Asset</span>
+                            {% elif a.domain == 'WH' %}
+                                <span class="badge" style="background-color: #6f42c1;">WH Asset</span>
+                            {% elif a.domain == 'QC' %}
+                                <span class="badge bg-danger">QC Asset</span>
+                            {% elif a.domain == 'INJ' %}
+                                <span class="badge" style="background-color: #0f766e;">INJ Asset</span>
+                            {% else %}
+                                <span class="badge bg-secondary">{{ a.domain }}</span>
+                            {% endif %}
+                        </td>
+                        <td class="fw-bold text-nowrap">{{ a.asset_tag }}</td>
+                        <td class="fw-semibold">{{ a.name }}</td>
+                        <td><span class="badge bg-secondary">{{ a.category }}</span></td>
+                        <td><small class="text-muted">{{ a.serial_number or '-' }}</small></td>
+                        <td class="text-center">
+                            {% if a.status == 'In Use' %}
+                                <span class="badge bg-success">In Use</span>
+                            {% elif a.status == 'Available' %}
+                                <span class="badge bg-info text-dark">Available</span>
+                            {% elif a.status in ['Damaged', 'Broken', 'Rusak', 'NG'] %}
+                                <span class="badge bg-danger">Damaged</span>
+                            {% else %}
+                                <span class="badge bg-warning text-dark">{{ a.status }}</span>
+                            {% endif %}
+                        </td>
+                        <td>{{ a.user_name or '-' }}</td>
+                        <td>{{ a.location or '-' }}</td>
+                        <td class="text-center text-nowrap">
+                            {% if a.domain == 'IT' %}
+                                <a href="/asset/{{ a.id }}" class="btn btn-outline-primary btn-sm" title="Detail QR">🔍</a>
+                            {% elif a.domain == 'GA' %}
+                                <a href="/ga/asset/{{ a.id }}" class="btn btn-outline-success btn-sm" title="Detail QR">🔍</a>
+                            {% elif a.domain == 'DMS' %}
+                                <a href="/dms/asset/{{ a.id }}" class="btn btn-outline-warning btn-sm" title="Detail QR">🔍</a>
+                            {% elif a.domain == 'WH' %}
+                                <a href="/wh/asset/{{ a.id }}" class="btn btn-outline-secondary btn-sm" title="Detail QR">🔍</a>
+                            {% elif a.domain == 'QC' %}
+                                <a href="/qc/asset/{{ a.id }}" class="btn btn-outline-danger btn-sm" title="Detail QR">🔍</a>
+                            {% elif a.domain == 'INJ' %}
+                                <a href="/injection/asset/{{ a.id }}" class="btn btn-outline-dark btn-sm" title="Detail QR">🔍</a>
+                            {% endif %}
+                        </td>
+                    </tr>
+                    {% else %}
+                    <tr>
+                        <td colspan="9" class="text-center py-4 text-muted">Tidak ada data aset yang sesuai dengan filter.</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+
+        <!-- PAGINATION PREV / NEXT -->
+        {% if total_pages > 1 %}
+        <div class="d-flex flex-wrap justify-content-between align-items-center mt-3 pt-2 border-top gap-2">
+            <div class="small text-muted">
+                Halaman <b>{{ page }}</b> dari <b>{{ total_pages }}</b>
+            </div>
+            <nav>
+                <ul class="pagination pagination-sm mb-0">
+                    <li class="page-item {% if page <= 1 %}disabled{% endif %}">
+                        <a class="page-link" href="{{ url_for('all_assets', page=page-1, per_page=per_page, search=search, domain=selected_domain, category=selected_category, status=selected_status) }}">‹ Prev</a>
+                    </li>
+
+                    {% set start_p = [1, page - 2]|max %}
+                    {% set end_p = [total_pages, page + 2]|min %}
+
+                    {% if start_p > 1 %}
+                        <li class="page-item"><a class="page-link" href="{{ url_for('all_assets', page=1, per_page=per_page, search=search, domain=selected_domain, category=selected_category, status=selected_status) }}">1</a></li>
+                        {% if start_p > 2 %}<li class="page-item disabled"><span class="page-link">...</span></li>{% endif %}
+                    {% endif %}
+
+                    {% for p in range(start_p, end_p + 1) %}
+                        <li class="page-item {% if p == page %}active{% endif %}">
+                            <a class="page-link" href="{{ url_for('all_assets', page=p, per_page=per_page, search=search, domain=selected_domain, category=selected_category, status=selected_status) }}">{{ p }}</a>
+                        </li>
+                    {% endfor %}
+
+                    {% if end_p < total_pages %}
+                        {% if end_p < total_pages - 1 %}<li class="page-item disabled"><span class="page-link">...</span></li>{% endif %}
+                        <li class="page-item"><a class="page-link" href="{{ url_for('all_assets', page=total_pages, per_page=per_page, search=search, domain=selected_domain, category=selected_category, status=selected_status) }}">{{ total_pages }}</a></li>
+                    {% endif %}
+
+                    <li class="page-item {% if page >= total_pages %}disabled{% endif %}">
+                        <a class="page-link" href="{{ url_for('all_assets', page=page+1, per_page=per_page, search=search, domain=selected_domain, category=selected_category, status=selected_status) }}">Next ›</a>
+                    </li>
+                </ul>
+            </nav>
+        </div>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}

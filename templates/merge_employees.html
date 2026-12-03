@@ -1,0 +1,55 @@
+{% extends 'base.html' %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <div>
+        <h2 class="fw-bold fs-3 mb-1">🔀 Penggabungan (Merge) Karyawan Duplikat</h2>
+        <p class="text-muted mb-0">Pindahkan aset & riwayat dari nama lama/singkat ke nama resmi HRD.</p>
+    </div>
+    <a href="/employees" class="btn btn-outline-secondary btn-sm fw-semibold">&laquo; Kembali ke Data Karyawan</a>
+</div>
+
+<div class="row justify-content-center">
+    <div class="col-md-8">
+        <div class="card shadow-sm border-0">
+            <div class="card-header bg-warning text-dark py-3">
+                <h6 class="mb-0 fw-bold">⚠️ Form Penggabungan Akun Karyawan</h6>
+            </div>
+            <div class="card-body p-4">
+                <form action="/employees/merge" method="POST" onsubmit="return confirm('Apakah Anda yakin ingin menggabungkan data karyawan ini? Data lama akan dihapus dan aset dialihkan.')">
+                    
+                    <!-- 1. KARYAWAN LAMA / DUPLIKAT -->
+                    <div class="mb-4">
+                        <label class="form-label fw-bold text-danger">1. Pilih Karyawan Lama / Duplikat (Akan Dihapus):</label>
+                        <select name="old_emp_id" class="form-select border-danger" required>
+                            <option value="">-- Pilih Karyawan Singkat / Duplikat --</option>
+                            {% for emp in employees %}
+                                <option value="{{ emp.id }}">{{ emp.full_name }} ({{ emp.emp_code or '-' }}) - {{ emp.department or '-' }}</option>
+                            {% endfor %}
+                        </select>
+                        <small class="text-muted">Contoh: Nama singkat lama seperti "Wowo" atau "Hadi".</small>
+                    </div>
+
+                    <div class="text-center my-3 fs-4 text-secondary">⬇️ Pindahkan Semua Aset & Riwayat Ke ⬇️</div>
+
+                    <!-- 2. KARYAWAN TARGET RESMI HRD -->
+                    <div class="mb-4">
+                        <label class="form-label fw-bold text-success">2. Pilih Karyawan Resmi HRD (Target Simpan):</label>
+                        <select name="target_emp_id" class="form-select border-success" required>
+                            <option value="">-- Pilih Karyawan Resmi HRD --</option>
+                            {% for emp in employees %}
+                                <option value="{{ emp.id }}">{{ emp.full_name }} ({{ emp.emp_code or '-' }}) - {{ emp.department or '-' }}</option>
+                            {% endfor %}
+                        </select>
+                        <small class="text-muted">Contoh: Nama lengkap resmi dari Excel HRD.</small>
+                    </div>
+
+                    <div class="d-grid gap-2">
+                        <button type="submit" class="btn btn-warning fw-bold text-dark">🔀 Gabungkan & Pindahkan Aset Sekarang</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
