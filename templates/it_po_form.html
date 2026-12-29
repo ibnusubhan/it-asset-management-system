@@ -1,0 +1,185 @@
+{% extends 'base.html' %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <div>
+        <h2 class="mb-0 fw-bold fs-3">Buat Purchase Order (PO) Baru</h2>
+        <small class="text-muted">Format resmi PT. Sangwan Dinasindo — bisa gabung Consumables, Aset Tetap, & Jasa/Sewa/Service dalam 1 PO</small>
+    </div>
+    <a href="{{ url_for('it_po_list') }}" class="btn btn-outline-secondary">← Kembali</a>
+</div>
+
+<form method="POST" action="{{ url_for('it_po_new') }}">
+    <div class="card shadow-sm border-0 mb-4">
+        <div class="card-header bg-white fw-bold">Informasi PO & Supplier</div>
+        <div class="card-body">
+            <div class="row g-3">
+                <div class="col-md-3">
+                    <label class="form-label small fw-semibold">PO NO * <span class="badge bg-success ms-1">Auto</span></label>
+                    <input type="text" name="po_number" class="form-control form-control-sm bg-light fw-bold text-primary" value="{{ auto_po_number }}" readonly required>
+                </div>
+
+                <div class="col-md-3">
+                    <label class="form-label small fw-semibold">DATE *</label>
+                    <input type="date" name="po_date" class="form-control form-control-sm" value="{{ today_str }}" required>
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label small fw-semibold">No. Dok.</label>
+                    <input type="text" name="doc_no" class="form-control form-control-sm" value="002/FM/PC-PS/ALL">
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label small fw-semibold">Revisi</label>
+                    <input type="text" name="revisi" class="form-control form-control-sm" value="01/05-Mar09-">
+                </div>
+
+                <div class="col-md-4">
+                    <label class="form-label small fw-semibold">SUPPLIER *</label>
+                    <input type="text" name="supplier_name" class="form-control form-control-sm" placeholder="PT. KOINK INDONESIA" required>
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label small fw-semibold">ATTN</label>
+                    <input type="text" name="supplier_attn" class="form-control form-control-sm" placeholder="Desty">
+                </div>
+                <div class="col-md-2">
+                    <label class="form-label small fw-semibold">TELP</label>
+                    <input type="text" name="supplier_telp" class="form-control form-control-sm">
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label small fw-semibold">FAX</label>
+                    <input type="text" name="supplier_fax" class="form-control form-control-sm">
+                </div>
+
+                <div class="col-md-3">
+                    <label class="form-label small fw-semibold">FROM</label>
+                    <input type="text" name="from_name" class="form-control form-control-sm" value="{{ default_from }}">
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label small fw-semibold">CC</label>
+                    <input type="text" name="cc_name" class="form-control form-control-sm" value="Mr. KIM">
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label small fw-semibold">PAYMENT TERM</label>
+                    <input type="text" name="payment_term" class="form-control form-control-sm" placeholder="NET 30 / Cash">
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label small fw-semibold">PPN (%)</label>
+                    <select name="ppn_rate" id="ppnRate" class="form-select form-select-sm" onchange="calcTotals()">
+                        <option value="11" selected>PPN 11%</option>
+                        <option value="12">PPN 12%</option>
+                        <option value="0">Tanpa PPN (0%)</option>
+                    </select>
+                </div>
+                <div class="col-12">
+                    <label class="form-label small fw-semibold">PURPOSE</label>
+                    <input type="text" name="purpose" class="form-control form-control-sm" placeholder="-F/up Printer Exim, Ppic, Office LT.2 Pembelian Tinta Perbulan">
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- TABEL BARIS ITEM -->
+    <div class="card shadow-sm border-0 mb-4">
+        <div class="card-header bg-white d-flex justify-content-between align-items-center">
+            <span class="fw-bold">Daftar Barang / Jasa</span>
+            <button type="button" class="btn btn-sm btn-success fw-semibold" onclick="addRow()">+ Tambah Baris</button>
+        </div>
+        <div class="card-body p-0">
+            <div class="table-responsive">
+                <table class="table table-bordered align-middle mb-0" id="itemsTable">
+                    <thead class="table-light small">
+                        <tr>
+                            <th style="min-width:220px;">Description</th>
+                            <th style="width:170px;">Tipe Item</th>
+                            <th style="width:150px;">Kategori</th>
+                            <th style="width:75px;">Qty</th>
+                            <th style="width:75px;">Unit</th>
+                            <th style="width:130px;">U/Price (Rp)</th>
+                            <th style="width:130px;">Amount</th>
+                            <th style="min-width:150px;">Remarks</th>
+                            <th style="width:50px;"></th>
+                        </tr>
+                    </thead>
+                    <tbody id="itemsBody">
+                        <tr>
+                            <td><textarea name="description[]" class="form-control form-control-sm" rows="2" placeholder="Contoh: Recondition Toner 107 A / Service Printer Epson" required></textarea></td>
+                            <td>
+                                <select name="item_type[]" class="form-select form-select-sm">
+                                    <option value="Consumable">Consumable (Stok)</option>
+                                    <option value="Jasa / Sewa">Jasa / Sewa / Service</option>
+                                    <option value="Asset">Asset (PC/Printer/dll)</option>
+                                </select>
+                            </td>
+                            <td>
+                                <select name="category[]" class="form-select form-select-sm">
+                                    {% for cat in categories %}<option value="{{ cat }}">{{ cat }}</option>{% endfor %}
+                                </select>
+                            </td>
+                            <td><input type="number" name="qty[]" class="form-control form-control-sm qty-input" value="1" min="1" oninput="calcTotals()" required></td>
+                            <td><input type="text" name="unit[]" class="form-control form-control-sm" value="Pcs"></td>
+                            <td><input type="number" name="unit_price[]" class="form-control form-control-sm price-input" value="0" min="0" oninput="calcTotals()" required></td>
+                            <td class="text-end fw-semibold row-amount">Rp 0</td>
+                            <td><textarea name="remarks[]" class="form-control form-control-sm" rows="2" placeholder="Oqc, IT, HRD"></textarea></td>
+                            <td class="text-center"><button type="button" class="btn btn-sm btn-outline-danger" onclick="removeRow(this)">×</button></td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+        <div class="card-footer bg-light">
+            <div class="row justify-content-end">
+                <div class="col-md-4">
+                    <div class="d-flex justify-content-between mb-1"><span>Total:</span><strong id="lblSubtotal">Rp 0</strong></div>
+                    <div class="d-flex justify-content-between mb-1"><span id="lblPpnText">PPN 11%:</span><strong id="lblPpn">Rp 0</strong></div>
+                    <hr class="my-1">
+                    <div class="d-flex justify-content-between fs-5"><span>Grand Total:</span><strong class="text-primary" id="lblGrand">Rp 0</strong></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="text-end">
+        <button type="submit" class="btn btn-primary fw-bold px-4">💾 Simpan Purchase Order</button>
+    </div>
+</form>
+
+<script>
+const fmt = n => 'Rp ' + Math.round(n).toLocaleString('id-ID');
+
+function calcTotals() {
+    let subtotal = 0;
+    document.querySelectorAll('#itemsBody tr').forEach(tr => {
+        const qty = parseFloat(tr.querySelector('.qty-input').value) || 0;
+        const price = parseFloat(tr.querySelector('.price-input').value) || 0;
+        const amt = qty * price;
+        subtotal += amt;
+        tr.querySelector('.row-amount').textContent = fmt(amt);
+    });
+    const rate = parseFloat(document.getElementById('ppnRate').value) || 0;
+    const ppn = Math.round(subtotal * (rate / 100));
+    document.getElementById('lblSubtotal').textContent = fmt(subtotal);
+    document.getElementById('lblPpnText').textContent = `PPN ${rate}%:`;
+    document.getElementById('lblPpn').textContent = fmt(ppn);
+    document.getElementById('lblGrand').textContent = fmt(subtotal + ppn);
+}
+
+function addRow() {
+    const tbody = document.getElementById('itemsBody');
+    const clone = tbody.rows[0].cloneNode(true);
+    clone.querySelectorAll('input, textarea').forEach(el => {
+        if (el.classList.contains('qty-input')) el.value = 1;
+        else if (el.classList.contains('price-input')) el.value = 0;
+        else if (el.name === 'unit[]') el.value = 'Pcs';
+        else el.value = '';
+    });
+    clone.querySelector('.row-amount').textContent = 'Rp 0';
+    tbody.appendChild(clone);
+}
+
+function removeRow(btn) {
+    const tbody = document.getElementById('itemsBody');
+    if (tbody.rows.length > 1) {
+        btn.closest('tr').remove();
+        calcTotals();
+    }
+}
+</script>
+{% endblock %}

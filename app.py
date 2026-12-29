@@ -6,13 +6,7 @@ import json
 import math
 import os
 import sqlite3
-<<<<<<< HEAD
-from datetime import datetime, timedelta
-from flask import Flask, render_template, request, redirect, url_for, flash, send_file, session
-from flask_login import LoginManager, UserMixin, login_user, login_required, logout_user, current_user
-from werkzeug.security import generate_password_hash, check_password_hash
-import qrcode
-=======
+import re
 
 from flask import (
     Flask,
@@ -35,7 +29,6 @@ from flask_login import (
 )
 from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
 from openpyxl.utils import get_column_letter
->>>>>>> d314253 (Add complete IT Asset Management modules, templates, and static assets)
 import pandas as pd
 import qrcode
 from werkzeug.security import check_password_hash, generate_password_hash
@@ -93,6 +86,21 @@ class User(UserMixin):
     self.role = role
 
 
+def get_dashboard_url_by_role(role):
+  mapping = {
+      "IT": "index",
+      "GA": "index_ga",
+      "DMS": "index_dms",
+      "WH": "index_wh",
+      "QC": "index_qc",
+      "INJ": "index_inj",
+      "Auditor": "audit_dashboard",
+      "User": "all_assets",
+      "Admin": "all_assets",
+  }
+  return url_for(mapping.get(role, "all_assets"))
+
+
 def role_required(*roles):
 
   def decorator(f):
@@ -103,7 +111,7 @@ def role_required(*roles):
         return redirect(url_for("login"))
       if current_user.role not in roles and current_user.role != "Admin":
         flash("Anda tidak memiliki hak akses ke halaman tersebut!", "danger")
-        return redirect(url_for("index"))
+        return redirect(get_dashboard_url_by_role(current_user.role))
       return f(*args, **kwargs)
 
     return decorated_function
@@ -141,36 +149,6 @@ def load_user(user_id):
     )
   return None
 
-
-# ==========================================
-# FUNGSI GENERATE NIP OTOMATIS (9 DIGIT)
-# ==========================================
-def generate_nip_auto(birth_date_str):
-    """
-    Input birth_date_str format 'YYYY-MM-DD' (contoh: '1999-08-05')
-    Format Output: '00' + '99' + '08' + '001' = '009908001' (Total 9 Digit)
-    """
-    birth_dt = datetime.strptime(birth_date_str, '%Y-%m-%d')
-    year_short = birth_dt.strftime('%y')   # 2 digit tahun -> '99'
-    month_str = birth_dt.strftime('%m')    # 2 digit bulan -> '08'
-    
-    # Prefix awal: '00' + '99' + '08' = '009908'
-    prefix = f"00{year_short}{month_str}"
-    
-    conn = get_db_connection()
-    # Hitung data karyawan di DB yang punya prefix tahun & bulan sama pada emp_code
-    count_row = conn.execute(
-        'SELECT COUNT(*) as count FROM employees WHERE emp_code LIKE ?', 
-        (f"{prefix}%",)
-    ).fetchone()
-    conn.close()
-    
-    count = count_row['count'] if count_row else 0
-    
-    # Nomor urut 3 digit: 001, 002, ..., 100
-    sequence = str(count + 1).zfill(3)
-    
-    return f"{prefix}{sequence}"
 
 def init_db():
   conn = get_db_connection()
@@ -230,20 +208,6 @@ def init_db():
             emp_code TEXT UNIQUE NOT NULL,
             full_name TEXT NOT NULL,
             department TEXT NOT NULL,
-<<<<<<< HEAD
-            email TEXT,
-            birth_date DATE
-        )
-    ''')
-    
-    # Auto-migration: Tambah kolom birth_date jika belum ada di tabel employees
-    try:
-        conn.execute('ALTER TABLE employees ADD COLUMN birth_date DATE')
-    except sqlite3.OperationalError:
-        pass  # Kolom sudah ada
-
-    conn.execute('''
-=======
             phone TEXT
         )
     """)
@@ -256,7 +220,6 @@ def init_db():
 
   # 4. Tabel Asset Logs (IT)
   conn.execute("""
->>>>>>> d314253 (Add complete IT Asset Management modules, templates, and static assets)
         CREATE TABLE IF NOT EXISTS asset_logs (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             asset_id INTEGER NOT NULL,
@@ -296,6 +259,11 @@ def init_db():
             FOREIGN KEY (current_user_id) REFERENCES employees (id)
         )
     """)
+  for col in ["brand", "serial_number", "condition"]:
+      try:
+        conn.execute(f"ALTER TABLE assets_ga ADD COLUMN {col} TEXT")
+      except sqlite3.OperationalError:
+        pass
 
   # 7. Tabel Asset Logs GA
   conn.execute("""
@@ -368,7 +336,7 @@ def init_db():
       )
   """)
 
-# 11. Tabel Asset Quality Control (QC)
+  # 11. Tabel Asset Quality Control (QC)
   conn.execute("""
         CREATE TABLE IF NOT EXISTS assets_qc (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -387,6 +355,7 @@ def init_db():
             created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
         )
     """)
+
   # 12. Tabel Asset Injection (INJ)
   conn.execute("""
         CREATE TABLE IF NOT EXISTS assets_injection (
@@ -405,6 +374,105 @@ def init_db():
             created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
         )
     """)
+  inj_cols = [r[1] for r in conn.execute("PRAGMA table_info(assets_injection)").fetchall()]
+  if "unit_qty" not in inj_cols:
+    conn.execute("ALTER TABLE assets_injection ADD COLUMN unit_qty INTEGER DEFAULT 1")
+  conn.execute("UPDATE assets_injection SET unit_qty = 1 WHERE unit_qty IS NULL OR unit_qty < 1")
+  conn.execute("UPDATE assets_injection SET category = 'MAINTENANCE' WHERE UPPER(TRIM(category)) = 'MAINTENACE'")
+  conn.execute("UPDATE assets_injection SET status = 'OK' WHERE UPPER(TRIM(status)) = '0K'")
+  # 13. Tabel Audit Logs (Stock Opname QR Lintas Departemen)
+  conn.execute("""
+        CREATE TABLE IF NOT EXISTS audit_logs (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            audit_period TEXT NOT NULL,
+            domain TEXT NOT NULL,
+            asset_id INTEGER NOT NULL,
+            asset_tag TEXT NOT NULL,
+            asset_name TEXT NOT NULL,
+            audit_result TEXT NOT NULL,
+            location_checked TEXT,
+            notes TEXT,
+            auditor_name TEXT NOT NULL,
+            audited_at DATETIME DEFAULT CURRENT_TIMESTAMP
+        )
+    """)
+
+      # 14. Tabel Header PO Multi-Item (PT. Sangwan Dinasindo)
+  conn.execute("""
+        CREATE TABLE IF NOT EXISTS po_headers (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            doc_no TEXT DEFAULT '002/FM/PC-PS/ALL',
+            revisi TEXT DEFAULT '01/05-Mar09-',
+            po_number TEXT UNIQUE NOT NULL,
+            po_date TEXT NOT NULL,
+            supplier_name TEXT NOT NULL,
+            supplier_attn TEXT,
+            supplier_telp TEXT,
+            supplier_fax TEXT,
+            from_name TEXT,
+            cc_name TEXT DEFAULT 'Mr. KIM',
+            currency TEXT DEFAULT 'IDR',
+            payment_term TEXT,
+            purpose TEXT,
+            ppn_rate REAL DEFAULT 11,
+            subtotal REAL DEFAULT 0,
+            ppn_amount REAL DEFAULT 0,
+            grand_total REAL DEFAULT 0,
+            status TEXT DEFAULT 'Pending',
+            received_date TEXT,
+            created_by TEXT,
+            created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+        )
+    """)
+
+    # 15. Tabel Detail Baris Item PO
+  conn.execute("""
+        CREATE TABLE IF NOT EXISTS po_items (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            po_id INTEGER NOT NULL,
+            description TEXT NOT NULL,
+            item_type TEXT NOT NULL DEFAULT 'Consumable', -- 'Consumable' atau 'Jasa / Sewa'
+            category TEXT DEFAULT 'Tinta / Toner',
+            qty INTEGER NOT NULL DEFAULT 1,
+            unit TEXT DEFAULT 'Pcs',
+            unit_price REAL DEFAULT 0,
+            amount REAL DEFAULT 0,
+            remarks TEXT,
+            consumable_id INTEGER,
+            FOREIGN KEY (po_id) REFERENCES po_headers (id) ON DELETE CASCADE,
+            FOREIGN KEY (consumable_id) REFERENCES it_consumables (id)
+        )
+    """)
+      # Tabel Master Stok IT Consumables
+  conn.execute('''
+        CREATE TABLE IF NOT EXISTS it_consumables (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            item_name TEXT NOT NULL,
+            category TEXT NOT NULL,
+            unit TEXT DEFAULT 'Pcs',
+            current_stock INTEGER DEFAULT 0,
+            min_stock INTEGER DEFAULT 2,
+            notes TEXT,
+            updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+        )
+    ''')
+
+    # Tabel Log Keluar/Masuk Stok Consumable
+  conn.execute('''
+        CREATE TABLE IF NOT EXISTS it_consumable_logs (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            consumable_id INTEGER NOT NULL,
+            log_type TEXT NOT NULL,
+            qty INTEGER NOT NULL,
+            user_or_dept TEXT,
+            log_date TEXT NOT NULL,
+            notes TEXT,
+            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+            FOREIGN KEY (consumable_id) REFERENCES it_consumables (id)
+        )
+    ''')
+
+
 
   conn.execute(
       "UPDATE assets SET category = 'Mouse' WHERE category LIKE '%Mouse%'"
@@ -437,18 +505,207 @@ def init_db():
   conn.close()
 
 
+# === TEMPELKAN KODE BARU DI SINI ===
+GA_DEFAULT_CATEGORIES = [
+    "TV / SMART TV",
+    "LEMARI ES / KULKAS",
+    "DISPENSER",
+    "KIPAS ANGIN",
+    "AC / PENDINGIN RUANGAN",
+    "FURNITURE / MEJA & KURSI",
+    "ELEKTRONIK KANTOR",
+    "KENDARAAN OPERASIONAL",
+    "PERALATAN PANTRY / DAPUR",
+    "GENERAL",
+]
+
+
+def get_ga_categories(conn):
+  rows = conn.execute(
+      "SELECT DISTINCT TRIM(category) as category FROM assets_ga WHERE"
+      " category IS NOT NULL AND TRIM(category) != ''"
+  ).fetchall()
+  db_cats = [r["category"] for r in rows]
+  return sorted(list(set(GA_DEFAULT_CATEGORIES + db_cats)))
+
+
+# ==================================
+
+
+# ---------------- ROUTE EXPORT DATA INJ, DMS, QC, WAREHOUSE ----------------
+
+def _build_styled_excel_response(rows, columns_map, sheet_name, filename, header_hex="0F766E"):
+  data = []
+  for r in rows:
+    keys = r.keys()
+    row_dict = {}
+    for col_header, db_key in columns_map:
+      val = r[db_key] if db_key in keys and r[db_key] is not None else ""
+      row_dict[col_header] = val if val != "" else "-"
+    data.append(row_dict)
+
+  df = pd.DataFrame(data, columns=[c[0] for c in columns_map])
+  output = io.BytesIO()
+
+  with pd.ExcelWriter(output, engine="openpyxl") as writer:
+    df.to_excel(writer, index=False, sheet_name=sheet_name)
+    ws = writer.sheets[sheet_name]
+    ws.auto_filter.ref = ws.dimensions
+    ws.freeze_panes = "A2"
+
+    header_fill = PatternFill(
+        start_color=header_hex, end_color=header_hex, fill_type="solid"
+    )
+    header_font = Font(name="Calibri", size=11, bold=True, color="FFFFFF")
+    border_thin = Side(border_style="thin", color="D3D3D3")
+    cell_border = Border(
+        left=border_thin, right=border_thin, top=border_thin, bottom=border_thin
+    )
+
+    ws.row_dimensions[1].height = 25
+    for col_num in range(1, ws.max_column + 1):
+      cell = ws.cell(row=1, column=col_num)
+      cell.fill = header_fill
+      cell.font = header_font
+      cell.alignment = Alignment(horizontal="center", vertical="center")
+
+    for col in ws.columns:
+      max_len = 0
+      col_letter = get_column_letter(col[0].column)
+      for cell in col:
+        cell.border = cell_border
+        val_str = str(cell.value or "")
+        if len(val_str) > max_len:
+          max_len = len(val_str)
+      ws.column_dimensions[col_letter].width = max(max_len + 4, 12)
+
+  output.seek(0)
+  return send_file(
+      output,
+      mimetype=(
+          "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+      ),
+      as_attachment=True,
+      download_name=filename,
+  )
+
+
+@app.route("/injection/export")
+@login_required
+@role_required("INJ", "Admin", "User")
+def export_inj():
+  conn = get_db_connection()
+  rows = conn.execute(
+      "SELECT * FROM assets_injection ORDER BY id ASC"
+  ).fetchall()
+  conn.close()
+  cols = [
+      ("No Asset", "asset_tag"),
+      ("Nama Asset", "name"),
+      ("Kategori", "category"),
+      ("Serial Number / Spek", "model_spec"),
+      ("Maker", "maker"),
+      ("Lokasi", "location"),
+      ("Purch Order", "purchase_date"),
+      ("Amount", "amount"),
+      ("Kondisi", "status"),
+      ("Status", "notes"),
+      ("Unit", "unit_qty"),
+  ]
+  return _build_styled_excel_response(
+      rows, cols, "Asset Injection", "Data_Asset_Injection_PT_SWD.xlsx", "0F766E"
+  )
+
+
+@app.route("/dms/export")
+@login_required
+@role_required("DMS", "Admin", "User")
+def export_dms():
+  conn = get_db_connection()
+  rows = conn.execute("SELECT * FROM assets_dms ORDER BY id ASC").fetchall()
+  conn.close()
+  cols = [
+      ("No Asset", "asset_tag"),
+      ("Nama Asset", "name"),
+      ("Kategori", "category"),
+      ("Lokasi", "location"),
+      ("Serial Number", "serial_number"),
+      ("Model / Spek", "model_spec"),
+      ("Unit", "unit_qty"),
+      ("Tgl / PO Beli", "purchase_date"),
+      ("Maker", "maker"),
+      ("Amount", "amount"),
+      ("Kondisi", "status"),
+      ("Remark / Catatan", "notes"),
+  ]
+  return _build_styled_excel_response(
+      rows, cols, "Asset DMS", "Data_Asset_DMS_PT_SWD.xlsx", "1E3C72"
+  )
+
+
+@app.route("/qc/export")
+@login_required
+@role_required("QC", "Admin", "User")
+def export_qc():
+  conn = get_db_connection()
+  rows = conn.execute("SELECT * FROM assets_qc ORDER BY id ASC").fetchall()
+  conn.close()
+  cols = [
+      ("No Asset", "asset_tag"),
+      ("Nama Asset", "name"),
+      ("Kategori", "category"),
+      ("Lokasi", "location"),
+      ("Serial Number", "serial_number"),
+      ("Model / Spek", "model_spec"),
+      ("Unit", "unit_qty"),
+      ("Tgl / PO Beli", "purchase_date"),
+      ("Maker", "maker"),
+      ("Amount", "amount"),
+      ("Kondisi", "status"),
+      ("Remark / Catatan", "notes"),
+  ]
+  return _build_styled_excel_response(
+      rows, cols, "Asset QC", "Data_Asset_QC_PT_SWD.xlsx", "B91C1C"
+  )
+
+
+@app.route("/warehouse/export")
+@app.route("/wh/export")
+@login_required
+@role_required("WH", "Admin", "User")
+def export_wh():
+  conn = get_db_connection()
+  rows = conn.execute("SELECT * FROM assets_wh ORDER BY id ASC").fetchall()
+  conn.close()
+  cols = [
+      ("No Asset", "asset_tag"),
+      ("Nama Barang / Rak / Box", "name"),
+      ("Kategori", "category"),
+      ("Lokasi", "location"),
+      ("Dimensi / Serial Number", "serial_number"),
+      ("Total Unit", "unit_qty"),
+      ("Unit OK", "ok_qty"),
+      ("Maker / Supplier", "maker"),
+      ("Tgl / PO Beli", "purchase_date"),
+      ("Amount", "amount"),
+      ("Kondisi", "status"),
+      ("Remark / Catatan", "notes"),
+  ]
+  return _build_styled_excel_response(
+      rows, cols, "Asset Warehouse", "Data_Asset_Warehouse_PT_SWD.xlsx", "6B21A8"
+  )
+
+
 # ---------------- ROUTE GENERAL ASSETS (GA) ----------------
 
 
 @app.route("/ga")
 @login_required
+@role_required("GA", "Admin", "User")
 def index_ga():
   search = request.args.get("search", "").strip()
   category_filter = request.args.get("category", "").strip()
   status_filter = request.args.get("status", "").strip()
-
-  per_page_raw = request.args.get("per_page", "10").strip()
-  page = int(request.args.get("page", 1))
 
   conn = get_db_connection()
 
@@ -490,10 +747,6 @@ def index_ga():
       query_base += " AND g.status = ?"
       params.append(status_filter)
 
-  total_filtered = conn.execute(
-      f"SELECT COUNT(*) {query_base}", params
-  ).fetchone()[0]
-
   stats = conn.execute("""
         SELECT 
             COUNT(*) as total,
@@ -504,36 +757,13 @@ def index_ga():
         FROM assets_ga
     """).fetchone()
 
-  if per_page_raw == "all":
-    per_page = total_filtered if total_filtered > 0 else 1
-    total_pages = 1
-    page = 1
-    query_full = (
-        f"SELECT g.*, e.full_name as user_name, e.department as user_dept"
-        f" {query_base} ORDER BY g.id DESC"
-    )
-  else:
-    try:
-      per_page = int(per_page_raw)
-    except ValueError:
-      per_page = 10
-
-    total_pages = (
-        math.ceil(total_filtered / per_page) if total_filtered > 0 else 1
-    )
-    if page < 1:
-      page = 1
-    if page > total_pages:
-      page = total_pages
-    offset = (page - 1) * per_page
-
-    query_full = (
-        f"SELECT g.*, e.full_name as user_name, e.department as user_dept"
-        f" {query_base} ORDER BY g.id DESC LIMIT ? OFFSET ?"
-    )
-    params.extend([per_page, offset])
-
+  # Tanpa LIMIT & OFFSET: kirim semua data agar DataTables bisa hitung total & pagination dengan benar
+  query_full = (
+      f"SELECT g.*, e.full_name as user_name, e.department as user_dept"
+      f" {query_base} ORDER BY g.id DESC"
+  )
   assets = conn.execute(query_full, params).fetchall()
+  total_filtered = len(assets)
   conn.close()
 
   return render_template(
@@ -549,9 +779,6 @@ def index_ga():
       search=search,
       selected_category=category_filter,
       selected_status=status_filter,
-      per_page=per_page_raw,
-      page=page,
-      total_pages=total_pages,
       total_filtered=total_filtered,
   )
 
@@ -559,17 +786,17 @@ def index_ga():
 @app.route("/all-assets")
 @login_required
 def all_assets():
-    search = request.args.get("search", "").strip()
-    domain_filter = request.args.get("domain", "").strip()
-    category_filter = request.args.get("category", "").strip()
-    status_filter = request.args.get("status", "").strip()
+  search = request.args.get("search", "").strip()
+  domain_filter = request.args.get("domain", "").strip()
+  category_filter = request.args.get("category", "").strip()
+  status_filter = request.args.get("status", "").strip()
 
-    per_page_raw = request.args.get("per_page", "10").strip()
-    page = request.args.get("page", 1, type=int)
+  per_page_raw = request.args.get("per_page", "10").strip()
+  page = request.args.get("page", 1, type=int)
 
-    conn = get_db_connection()
+  conn = get_db_connection()
 
-    union_query = """
+  union_query = """
         SELECT 
             a.id, a.asset_tag, a.name, COALESCE(a.category, 'IT') as category, 'IT' as domain,
             COALESCE(a.location, '-') as location,
@@ -651,11 +878,11 @@ def all_assets():
         FROM assets_injection j
     """
 
-    query_base = f"FROM ({union_query}) tbl WHERE 1=1"
-    params = []
+  query_base = f"FROM ({union_query}) tbl WHERE 1=1"
+  params = []
 
-    if search:
-        query_base += """
+  if search:
+    query_base += """
             AND (
                 LOWER(tbl.asset_tag) LIKE LOWER(?) OR
                 LOWER(tbl.name) LIKE LOWER(?) OR
@@ -664,26 +891,28 @@ def all_assets():
                 LOWER(tbl.user_name) LIKE LOWER(?)
             )
         """
-        params.extend([f"%{search}%"] * 5)
+    params.extend([f"%{search}%"] * 5)
 
-    if domain_filter:
-        query_base += " AND tbl.domain = ?"
-        params.append(domain_filter)
+  if domain_filter:
+    query_base += " AND tbl.domain = ?"
+    params.append(domain_filter)
 
-    if category_filter:
-        query_base += " AND tbl.category = ?"
-        params.append(category_filter)
+  if category_filter:
+    query_base += " AND tbl.category = ?"
+    params.append(category_filter)
 
-    if status_filter:
-        if status_filter == "Damaged":
-            query_base += " AND tbl.status IN ('Damaged', 'Broken', 'Rusak', 'NG')"
-        else:
-            query_base += " AND tbl.status = ?"
-            params.append(status_filter)
+  if status_filter:
+    if status_filter == "Damaged":
+      query_base += " AND tbl.status IN ('Damaged', 'Broken', 'Rusak', 'NG')"
+    else:
+      query_base += " AND tbl.status = ?"
+      params.append(status_filter)
 
-    total_filtered = conn.execute(f"SELECT COUNT(*) {query_base}", params).fetchone()[0]
+  total_filtered = conn.execute(
+      f"SELECT COUNT(*) {query_base}", params
+  ).fetchone()[0]
 
-    stats = conn.execute(f"""
+  stats = conn.execute(f"""
         SELECT 
             COUNT(*) as total,
             SUM(CASE WHEN tbl.status = 'In Use' THEN 1 ELSE 0 END) as in_use,
@@ -699,64 +928,74 @@ def all_assets():
         FROM ({union_query}) tbl
     """).fetchone()
 
-    categories = conn.execute(f"""
+  categories = conn.execute(f"""
         SELECT DISTINCT tbl.category 
         FROM ({union_query}) tbl 
         WHERE tbl.category IS NOT NULL AND tbl.category != '' 
         ORDER BY tbl.category ASC
     """).fetchall()
 
-    if per_page_raw == "all":
-        per_page = total_filtered if total_filtered > 0 else 1
-        total_pages = 1
-        page = 1
-        query_full = f"SELECT tbl.* {query_base} ORDER BY tbl.domain ASC, tbl.asset_tag ASC"
-    else:
-        try:
-            per_page = int(per_page_raw)
-        except ValueError:
-            per_page = 10
-
-        total_pages = math.ceil(total_filtered / per_page) if total_filtered > 0 else 1
-        if page < 1:
-            page = 1
-        if page > total_pages:
-            page = total_pages
-        offset = (page - 1) * per_page
-
-        query_full = f"SELECT tbl.* {query_base} ORDER BY tbl.domain ASC, tbl.asset_tag ASC LIMIT ? OFFSET ?"
-        params.extend([per_page, offset])
-
-    assets = conn.execute(query_full, params).fetchall()
-    conn.close()
-
-    return render_template(
-        "all_assets.html",
-        assets=assets,
-        categories=categories,
-        total=stats["total"] or 0,
-        in_use=stats["in_use"] or 0,
-        available=stats["available"] or 0,
-        repair=stats["repair"] or 0,
-        damaged=stats["damaged"] or 0,
-        cnt_it=stats["cnt_it"] or 0,
-        cnt_ga=stats["cnt_ga"] or 0,
-        cnt_dms=stats["cnt_dms"] or 0,
-        cnt_wh=stats["cnt_wh"] or 0,
-        cnt_qc=stats["cnt_qc"] or 0,
-        cnt_inj=stats["cnt_inj"] or 0,
-        search=search,
-        selected_domain=domain_filter,
-        selected_category=category_filter,
-        selected_status=status_filter,
-        per_page=per_page_raw,
-        page=page,
-        total_pages=total_pages,
-        total_filtered=total_filtered,
+  if per_page_raw == "all":
+    per_page = total_filtered if total_filtered > 0 else 1
+    total_pages = 1
+    page = 1
+    query_full = (
+        f"SELECT tbl.* {query_base} ORDER BY tbl.domain ASC, tbl.asset_tag ASC"
     )
+  else:
+    try:
+      per_page = int(per_page_raw)
+    except ValueError:
+      per_page = 10
+
+    total_pages = (
+        math.ceil(total_filtered / per_page) if total_filtered > 0 else 1
+    )
+    if page < 1:
+      page = 1
+    if page > total_pages:
+      page = total_pages
+    offset = (page - 1) * per_page
+
+    query_full = (
+        f"SELECT tbl.* {query_base} ORDER BY tbl.domain ASC, tbl.asset_tag ASC"
+        " LIMIT ? OFFSET ?"
+    )
+    params.extend([per_page, offset])
+
+  assets = conn.execute(query_full, params).fetchall()
+  conn.close()
+
+  return render_template(
+      "all_assets.html",
+      assets=assets,
+      categories=categories,
+      total=stats["total"] or 0,
+      in_use=stats["in_use"] or 0,
+      available=stats["available"] or 0,
+      repair=stats["repair"] or 0,
+      damaged=stats["damaged"] or 0,
+      cnt_it=stats["cnt_it"] or 0,
+      cnt_ga=stats["cnt_ga"] or 0,
+      cnt_dms=stats["cnt_dms"] or 0,
+      cnt_wh=stats["cnt_wh"] or 0,
+      cnt_qc=stats["cnt_qc"] or 0,
+      cnt_inj=stats["cnt_inj"] or 0,
+      search=search,
+      selected_domain=domain_filter,
+      selected_category=category_filter,
+      selected_status=status_filter,
+      per_page=per_page_raw,
+      page=page,
+      total_pages=total_pages,
+      total_filtered=total_filtered,
+  )
+
+
 # ---------------- ROUTE EKSPOR EXCEL GABUNGAN (ALL ASSETS) ----------------
 
 
+@app.route("/export/all-assets")
 @app.route("/export/all-assets/excel")
 @login_required
 def export_all_assets_excel():
@@ -831,9 +1070,46 @@ def export_all_assets_excel():
         ORDER BY w.id ASC
     """
   df_wh = pd.read_sql_query(query_wh, conn)
+
+  query_qc = """
+        SELECT 
+            q.asset_tag AS 'Tag Aset',
+            q.name AS 'Nama Perangkat',
+            COALESCE(q.category, 'Quality Control') AS 'Kategori',
+            'Asset QC' AS 'Domain',
+            COALESCE(q.location, 'QC') AS 'Lokasi / Area',
+            q.status AS 'Status',
+            'Quality Control (QC)' AS 'Pengguna',
+            COALESCE(q.serial_number, '-') AS 'Serial Number',
+            '-' AS 'No PO',
+            COALESCE(q.purchase_date, '-') AS 'Tgl Beli'
+        FROM assets_qc q
+        ORDER BY q.id ASC
+    """
+  df_qc = pd.read_sql_query(query_qc, conn)
+
+  query_inj = """
+        SELECT 
+            j.asset_tag AS 'Tag Aset',
+            j.name AS 'Nama Perangkat',
+            COALESCE(j.category, 'MAINTENANCE') AS 'Kategori',
+            'Asset Injection' AS 'Domain',
+            COALESCE(j.location, 'INJECTION') AS 'Lokasi / Area',
+            j.status AS 'Status',
+            COALESCE(j.notes, 'SWD') AS 'Pengguna',
+            COALESCE(j.model_spec, '-') AS 'Serial Number',
+            COALESCE(j.maker, '-') AS 'Maker',
+            COALESCE(j.unit_qty, 1) AS 'Qty',
+            COALESCE(j.purchase_date, '-') AS 'Tgl Beli'
+        FROM assets_injection j
+        ORDER BY j.id ASC
+    """
+  df_inj = pd.read_sql_query(query_inj, conn)
   conn.close()
 
-  df_combined = pd.concat([df_it, df_ga, df_dms, df_wh], ignore_index=True)
+  df_combined = pd.concat(
+      [df_it, df_ga, df_dms, df_wh, df_qc, df_inj], ignore_index=True
+  )
 
   output = io.BytesIO()
 
@@ -845,6 +1121,8 @@ def export_all_assets_excel():
     df_ga.to_excel(writer, sheet_name="General Assets (GA)", index=False)
     df_dms.to_excel(writer, sheet_name="Asset DMS", index=False)
     df_wh.to_excel(writer, sheet_name="Asset Warehouse", index=False)
+    df_qc.to_excel(writer, sheet_name="Asset QC", index=False)
+    df_inj.to_excel(writer, sheet_name="Asset Injection", index=False)
 
     header_fill = PatternFill(
         start_color="1E3C72", end_color="1E3C72", fill_type="solid"
@@ -857,7 +1135,6 @@ def export_all_assets_excel():
 
     for sheetname in writer.sheets:
       ws = writer.sheets[sheetname]
-
       ws.auto_filter.ref = ws.dimensions
       ws.freeze_panes = "A2"
 
@@ -888,12 +1165,12 @@ def export_all_assets_excel():
       download_name="Master_Inventaris_Seluruh_Aset_PT_SWD.xlsx",
   )
 
-
 # --- ROUTE GA LAINNYA ---
 
 
 @app.route("/ga/export/excel")
 @login_required
+@role_required("GA", "Admin", "User")
 def export_ga_excel():
   conn = get_db_connection()
 
@@ -973,27 +1250,57 @@ def edit_asset_ga(id):
     return redirect(url_for("index_ga"))
 
   if request.method == "POST":
-    asset_tag = request.form["asset_tag"]
-    name = request.form["name"]
-    category = request.form["category"]
-    location = request.form.get("location", "")
+    asset_tag = request.form["asset_tag"].strip()
+    name = request.form["name"].strip()
+    category = (
+        request.form.get("custom_category", "").strip().upper()
+        or request.form["category"].strip()
+    )
+    brand = request.form.get("brand", "").strip()
+    serial_number = request.form.get("serial_number", "").strip()
+    condition = request.form.get("condition", "Baik").strip()
+    location = request.form.get("location", "").strip()
     status = request.form["status"]
+    purchase_date = request.form.get("purchase_date") or asset["purchase_date"]
     user_id = request.form.get("user_id") or None
-    notes = request.form.get("notes", "")
+    notes = request.form.get("notes", "").strip()
 
     try:
       conn.execute(
           """
                 UPDATE assets_ga 
-                SET asset_tag = ?, name = ?, category = ?, location = ?, status = ?, current_user_id = ?, notes = ?
+                SET asset_tag = ?, name = ?, category = ?, brand = ?, serial_number = ?, 
+                    condition = ?, location = ?, status = ?, purchase_date = ?, 
+                    current_user_id = ?, notes = ?
                 WHERE id = ?
             """,
-          (asset_tag, name, category, location, status, user_id, notes, id),
+          (
+              asset_tag,
+              name,
+              category,
+              brand,
+              serial_number,
+              condition,
+              location,
+              status,
+              purchase_date,
+              user_id,
+              notes,
+              id,
+          ),
+      )
+
+      conn.execute(
+          """
+                INSERT INTO asset_logs_ga (asset_ga_id, employee_id, action, notes)
+                VALUES (?, ?, ?, ?)
+            """,
+          (id, user_id, "Updated", "Data General Asset diperbarui"),
       )
 
       conn.commit()
       flash("✏️ Data General Asset (GA) berhasil diperbarui!", "info")
-      return redirect(url_for("index_ga"))
+      return redirect(url_for("asset_detail_ga", id=id))
     except sqlite3.IntegrityError:
       flash("⚠️ Tag Aset GA sudah digunakan oleh barang lain!", "danger")
       return redirect(request.url)
@@ -1003,9 +1310,14 @@ def edit_asset_ga(id):
   employees = conn.execute(
       "SELECT * FROM employees ORDER BY full_name ASC"
   ).fetchall()
+  categories = conn.execute(
+      "SELECT DISTINCT category FROM assets_ga WHERE category IS NOT NULL AND"
+      " category != '' ORDER BY category ASC"
+  ).fetchall()
   conn.close()
-  return render_template("ga_edit.html", asset=asset, employees=employees)
-
+  return render_template(
+      "ga_edit.html", asset=asset, employees=employees, categories=categories
+  )
 
 @app.route("/ga/delete/<int:id>")
 @login_required
@@ -1028,6 +1340,7 @@ def delete_asset_ga(id):
 
 @app.route("/ga/labels/batch")
 @login_required
+@role_required("GA", "Admin")
 def ga_labels_batch():
   category = request.args.get("category", "").strip()
   search = request.args.get("search", "").strip()
@@ -1087,27 +1400,39 @@ def ga_labels_batch():
 def add_asset_ga():
   conn = get_db_connection()
   if request.method == "POST":
-    asset_tag = request.form["asset_tag"]
-    name = request.form["name"]
-    category = request.form["category"]
-    location = request.form.get("location", "")
+    asset_tag = request.form["asset_tag"].strip()
+    name = request.form["name"].strip()
+    category = (
+        request.form.get("custom_category", "").strip().upper()
+        or request.form["category"].strip()
+    )
+    brand = request.form.get("brand", "").strip()
+    serial_number = request.form.get("serial_number", "").strip()
+    condition = request.form.get("condition", "Baik").strip()
+    location = request.form.get("location", "").strip()
     status = request.form["status"]
     purchase_date = request.form.get("purchase_date")
     purchase_cost = request.form.get("purchase_cost") or 0
     user_id = request.form.get("user_id") or None
-    notes = request.form.get("notes", "")
+    notes = request.form.get("notes", "").strip()
 
     try:
       cursor = conn.cursor()
       cursor.execute(
           """
-                INSERT INTO assets_ga (asset_tag, name, category, location, status, purchase_date, purchase_cost, current_user_id, notes)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                INSERT INTO assets_ga (
+                    asset_tag, name, category, brand, serial_number, condition,
+                    location, status, purchase_date, purchase_cost, current_user_id, notes
+                )
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """,
           (
               asset_tag,
               name,
               category,
+              brand,
+              serial_number,
+              condition,
               location,
               status,
               purchase_date,
@@ -1118,7 +1443,6 @@ def add_asset_ga():
       )
 
       new_asset_id = cursor.lastrowid
-
       cursor.execute(
           """
                 INSERT INTO asset_logs_ga (asset_ga_id, employee_id, action, notes)
@@ -1144,9 +1468,14 @@ def add_asset_ga():
   employees = conn.execute(
       "SELECT * FROM employees ORDER BY full_name ASC"
   ).fetchall()
+  categories = conn.execute(
+      "SELECT DISTINCT category FROM assets_ga WHERE category IS NOT NULL AND"
+      " category != '' ORDER BY category ASC"
+  ).fetchall()
   conn.close()
-  return render_template("ga_add.html", employees=employees)
-
+  return render_template(
+      "ga_add.html", employees=employees, categories=categories
+  )
 
 @app.route("/ga/import", methods=["GET", "POST"])
 @login_required
@@ -1423,6 +1752,80 @@ def asset_detail_ga(id):
       qr_code=qr_code_base64,
       current_update_date=current_update_date,
   )
+  
+@app.route("/ga/asset/<int:id>/upload-photo", methods=["POST"])
+@login_required
+@role_required("GA", "IT", "Admin")
+def upload_ga_photo(id):
+  file = request.files.get("asset_photo")
+  if not file or file.filename == "":
+    flash("Pilih file foto terlebih dahulu!", "warning")
+    return redirect(url_for("asset_detail_ga", id=id))
+
+  if not allowed_file(file.filename):
+    flash("Format foto harus JPG, PNG, atau WEBP!", "danger")
+    return redirect(url_for("asset_detail_ga", id=id))
+
+  conn = get_db_connection()
+  asset = conn.execute(
+      "SELECT asset_tag, photo FROM assets_ga WHERE id = ?", (id,)
+  ).fetchone()
+  if not asset:
+    conn.close()
+    flash("Aset GA tidak ditemukan!", "danger")
+    return redirect(url_for("index_ga"))
+
+  if asset["photo"]:
+    old_path = os.path.join(UPLOAD_FOLDER, asset["photo"])
+    if os.path.exists(old_path):
+      os.remove(old_path)
+
+  ext = file.filename.rsplit(".", 1)[1].lower()
+  safe_tag = secure_filename(asset["asset_tag"])
+  filename = f"GA_{safe_tag}_{int(datetime.now().timestamp())}.{ext}"
+  file.save(os.path.join(UPLOAD_FOLDER, filename))
+
+  conn.execute("UPDATE assets_ga SET photo = ? WHERE id = ?", (filename, id))
+  conn.execute(
+      """
+        INSERT INTO asset_logs_ga (asset_ga_id, action, notes)
+        VALUES (?, ?, ?)
+    """,
+      (id, "Updated", "Foto fisik aset GA diperbarui"),
+  )
+  conn.commit()
+  conn.close()
+
+  flash("📸 Foto fisik aset GA berhasil diunggah!", "success")
+  return redirect(url_for("asset_detail_ga", id=id))
+
+
+@app.route("/ga/asset/<int:id>/delete-photo", methods=["POST"])
+@login_required
+@role_required("GA", "IT", "Admin")
+def delete_ga_photo(id):
+  conn = get_db_connection()
+  asset = conn.execute(
+      "SELECT photo FROM assets_ga WHERE id = ?", (id,)
+  ).fetchone()
+  if asset and asset["photo"]:
+    old_path = os.path.join(UPLOAD_FOLDER, asset["photo"])
+    if os.path.exists(old_path):
+      os.remove(old_path)
+    conn.execute("UPDATE assets_ga SET photo = NULL WHERE id = ?", (id,))
+    conn.execute(
+        """
+            INSERT INTO asset_logs_ga (asset_ga_id, action, notes)
+            VALUES (?, ?, ?)
+        """,
+        (id, "Updated", "Foto fisik aset GA dihapus"),
+    )
+    conn.commit()
+    flash("🗑️ Foto fisik aset GA berhasil dihapus.", "info")
+  conn.close()
+  return redirect(url_for("asset_detail_ga", id=id))
+
+
 
 
 # ---------------- ROUTE AUTENTIKASI ----------------
@@ -1431,17 +1834,7 @@ def asset_detail_ga(id):
 @app.route("/login", methods=["GET", "POST"])
 def login():
   if current_user.is_authenticated:
-    if current_user.role == "DMS":
-      return redirect(url_for("index_dms"))
-    elif current_user.role == "GA":
-      return redirect(url_for("index_ga"))
-    elif current_user.role == "WH":
-      return redirect(url_for("index_wh"))
-    elif current_user.role == "QC":
-        return redirect(url_for("index_qc"))
-    elif current_user.role == "INJ":
-        return redirect(url_for("index_inj"))
-    return redirect(url_for("index"))
+    return redirect(get_dashboard_url_by_role(current_user.role))
 
   if request.method == "POST":
     username = request.form["username"]
@@ -1460,13 +1853,7 @@ def login():
           user_data["id"], user_data["username"], user_data["password"], role
       )
       login_user(user)
-      if role == "DMS":
-        return redirect(url_for("index_dms"))
-      elif role == "GA":
-        return redirect(url_for("index_ga"))
-      elif role == "WH":
-        return redirect(url_for("index_wh"))
-      return redirect(url_for("index"))
+      return redirect(get_dashboard_url_by_role(role))
     else:
       flash("Username atau Password salah!", "danger")
 
@@ -1481,12 +1868,9 @@ def logout():
   return redirect(url_for("login"))
 
 
-<<<<<<< HEAD
-@app.route('/')
-=======
 # ---------------- ROUTE MANAJEMEN USER (ADMIN ONLY) ----------------
 
-VALID_ROLES = ["IT", "GA", "DMS", "WH", "QC", "INJ", "Admin", "User"]
+VALID_ROLES = ["IT", "GA", "DMS", "WH", "QC", "INJ", "Auditor", "Admin", "User"]
 
 
 @app.route("/users/add", methods=["POST"])
@@ -1632,6 +2016,7 @@ def delete_user(user_id):
 
 @app.route("/analytics")
 @login_required
+@role_required("IT", "Admin")
 def analytics():
   conn = get_db_connection()
 
@@ -1658,21 +2043,41 @@ def analytics():
   stats_dms = conn.execute("""
         SELECT 
             COUNT(*) as total,
-            SUM(CASE WHEN UPPER(status) IN ('OK', 'PAKAI', 'IN USE') THEN 1 ELSE 0 END) as ok_count,
+            SUM(CASE WHEN UPPER(status) IN ('OK', '0K', 'PAKAI', 'IN USE') THEN 1 ELSE 0 END) as ok_count,
             SUM(CASE WHEN UPPER(status) IN ('OFF', 'AVAILABLE') THEN 1 ELSE 0 END) as off_count,
             SUM(CASE WHEN UPPER(status) IN ('REPAIR', 'PERBAIKAN') THEN 1 ELSE 0 END) as repair,
-            SUM(CASE WHEN UPPER(status) IN ('NG', 'RUSAK', 'DAMAGED') THEN 1 ELSE 0 END) as ng_count
+            SUM(CASE WHEN UPPER(status) IN ('NG', 'RUSAK', 'DAMAGED', 'DISPOSAL') THEN 1 ELSE 0 END) as ng_count
         FROM assets_dms
     """).fetchone()
 
   stats_wh = conn.execute("""
         SELECT 
             COUNT(*) as total,
-            SUM(CASE WHEN UPPER(status) IN ('OK', 'PAKAI', 'IN USE') THEN 1 ELSE 0 END) as ok_count,
+            SUM(CASE WHEN UPPER(status) IN ('OK', '0K', 'PAKAI', 'IN USE') THEN 1 ELSE 0 END) as ok_count,
             SUM(CASE WHEN UPPER(status) IN ('OFF', 'AVAILABLE') THEN 1 ELSE 0 END) as off_count,
             SUM(CASE WHEN UPPER(status) IN ('REPAIR', 'PERBAIKAN') THEN 1 ELSE 0 END) as repair,
-            SUM(CASE WHEN UPPER(status) IN ('NG', 'RUSAK', 'DAMAGED') THEN 1 ELSE 0 END) as ng_count
+            SUM(CASE WHEN UPPER(status) IN ('NG', 'RUSAK', 'DAMAGED', 'DISPOSAL') THEN 1 ELSE 0 END) as ng_count
         FROM assets_wh
+    """).fetchone()
+
+  stats_qc = conn.execute("""
+        SELECT 
+            COUNT(*) as total,
+            SUM(CASE WHEN UPPER(status) IN ('OK', '0K', 'PAKAI', 'IN USE') THEN 1 ELSE 0 END) as ok_count,
+            SUM(CASE WHEN UPPER(status) IN ('OFF', 'AVAILABLE') THEN 1 ELSE 0 END) as off_count,
+            SUM(CASE WHEN UPPER(status) IN ('REPAIR', 'PERBAIKAN') THEN 1 ELSE 0 END) as repair,
+            SUM(CASE WHEN UPPER(status) IN ('NG', 'RUSAK', 'DAMAGED', 'DISPOSAL') THEN 1 ELSE 0 END) as ng_count
+        FROM assets_qc
+    """).fetchone()
+
+  stats_inj = conn.execute("""
+        SELECT 
+            COUNT(*) as total,
+            SUM(CASE WHEN UPPER(status) IN ('OK', '0K', 'PAKAI', 'IN USE') THEN 1 ELSE 0 END) as ok_count,
+            SUM(CASE WHEN UPPER(status) IN ('OFF', 'AVAILABLE') THEN 1 ELSE 0 END) as off_count,
+            SUM(CASE WHEN UPPER(status) IN ('REPAIR', 'PERBAIKAN') THEN 1 ELSE 0 END) as repair,
+            SUM(CASE WHEN UPPER(status) IN ('NG', 'RUSAK', 'DAMAGED', 'DISPOSAL') THEN 1 ELSE 0 END) as ng_count
+        FROM assets_injection
     """).fetchone()
 
   it_categories = conn.execute("""
@@ -1713,22 +2118,21 @@ def analytics():
         ORDER BY count DESC
     """).fetchall()
 
+  qc_categories = conn.execute("""
+        SELECT COALESCE(category, 'Quality Control') as category, COUNT(*) as count 
+        FROM assets_qc 
+        GROUP BY category 
+        ORDER BY count DESC
+    """).fetchall()
+
+  inj_categories = conn.execute("""
+        SELECT COALESCE(category, 'Injection') as category, COUNT(*) as count 
+        FROM assets_injection 
+        GROUP BY category 
+        ORDER BY count DESC
+    """).fetchall()
+
   conn.close()
-
-  it_cat_labels = [row["category"] for row in it_categories]
-  it_cat_data = [row["count"] for row in it_categories]
-
-  dept_labels = [row["department"] for row in dept_dist]
-  dept_data = [row["count"] for row in dept_dist]
-
-  ga_loc_labels = [row["location"] for row in ga_locations]
-  ga_loc_data = [row["count"] for row in ga_locations]
-
-  dms_cat_labels = [row["category"] for row in dms_categories]
-  dms_cat_data = [row["count"] for row in dms_categories]
-
-  wh_cat_labels = [row["category"] for row in wh_categories]
-  wh_cat_data = [row["count"] for row in wh_categories]
 
   return render_template(
       "analytics.html",
@@ -1736,25 +2140,30 @@ def analytics():
       stats_ga=stats_ga,
       stats_dms=stats_dms,
       stats_wh=stats_wh,
-      it_cat_labels=json.dumps(it_cat_labels),
-      it_cat_data=json.dumps(it_cat_data),
-      dept_labels=json.dumps(dept_labels),
-      dept_data=json.dumps(dept_data),
-      ga_loc_labels=json.dumps(ga_loc_labels),
-      ga_loc_data=json.dumps(ga_loc_data),
-      dms_cat_labels=json.dumps(dms_cat_labels),
-      dms_cat_data=json.dumps(dms_cat_data),
-      wh_cat_labels=json.dumps(wh_cat_labels),
-      wh_cat_data=json.dumps(wh_cat_data),
+      stats_qc=stats_qc,
+      stats_inj=stats_inj,
+      it_cat_labels=json.dumps([r["category"] for r in it_categories]),
+      it_cat_data=json.dumps([r["count"] for r in it_categories]),
+      dept_labels=json.dumps([r["department"] for r in dept_dist]),
+      dept_data=json.dumps([r["count"] for r in dept_dist]),
+      ga_loc_labels=json.dumps([r["location"] for r in ga_locations]),
+      ga_loc_data=json.dumps([r["count"] for r in ga_locations]),
+      dms_cat_labels=json.dumps([r["category"] for r in dms_categories]),
+      dms_cat_data=json.dumps([r["count"] for r in dms_categories]),
+      wh_cat_labels=json.dumps([r["category"] for r in wh_categories]),
+      wh_cat_data=json.dumps([r["count"] for r in wh_categories]),
+      qc_cat_labels=json.dumps([r["category"] for r in qc_categories]),
+      qc_cat_data=json.dumps([r["count"] for r in qc_categories]),
+      inj_cat_labels=json.dumps([r["category"] for r in inj_categories]),
+      inj_cat_data=json.dumps([r["count"] for r in inj_categories]),
   )
-
 
 # ---------------- ROUTE UTAMA & ASET IT ----------------
 
 
 @app.route("/")
->>>>>>> d314253 (Add complete IT Asset Management modules, templates, and static assets)
 @login_required
+@role_required("IT", "Admin", "User")
 def index():
   selected_status = request.args.get("status", "").strip()
   selected_category = request.args.get("category", "").strip()
@@ -1766,23 +2175,8 @@ def index():
         SELECT a.*, e.full_name as user_name, e.department as user_dept 
         FROM assets a 
         LEFT JOIN employees e ON a.current_user_id = e.id
-<<<<<<< HEAD
-    '''
-    all_assets = conn.execute(query_all).fetchall()
-    
-    total = len(all_assets)
-    in_use = len([a for a in all_assets if a['status'] == 'In Use'])
-    available = len([a for a in all_assets if a['status'] == 'Available'])
-    repair = len([a for a in all_assets if a['status'] == 'Repair'])
-    
-    category_counts = {}
-    for asset in all_assets:
-        cat = asset['category'] or 'Lainnya'
-        category_counts[cat] = category_counts.get(cat, 0) + 1
-=======
     """
   all_assets = conn.execute(query_stats).fetchall()
->>>>>>> d314253 (Add complete IT Asset Management modules, templates, and static assets)
 
   total = len(all_assets)
   in_use = len([a for a in all_assets if a["status"] == "In Use"])
@@ -2015,32 +2409,6 @@ def add_batch():
     conn.close()
     return redirect(url_for("index"))
 
-<<<<<<< HEAD
-# ---------------- ROUTE KARYAWAN ----------------
-
-@app.route('/employees', methods=['GET', 'POST'])
-@login_required
-def employees():
-    conn = get_db_connection()
-    if request.method == 'POST':
-        full_name = request.form['full_name']
-        department = request.form['department']
-        email = request.form['email']
-        birth_date = request.form['birth_date']  # Format: YYYY-MM-DD
-
-        # Generate NIP otomatis 9 digit berdasarkan Tanggal Lahir
-        auto_emp_code = generate_nip_auto(birth_date)
-
-        conn.execute('''
-            INSERT INTO employees (emp_code, full_name, department, email, birth_date)
-            VALUES (?, ?, ?, ?, ?)
-        ''', (auto_emp_code, full_name, department, email, birth_date))
-        conn.commit()
-        conn.close()
-        return redirect(url_for('employees'))
-
-    employees_list = conn.execute('SELECT * FROM employees').fetchall()
-=======
   return render_template("add_batch.html")
 
 
@@ -2136,6 +2504,7 @@ def edit_asset(id):
 
 @app.route("/employees/detail/<int:emp_id>")
 @login_required
+@role_required("HRD", "GA", "IT", "Admin")
 def employee_detail(emp_id):
   conn = get_db_connection()
   employee = conn.execute(
@@ -2186,6 +2555,7 @@ def employee_detail(emp_id):
 
 @app.route("/employees", methods=["GET", "POST"])
 @login_required
+@role_required("HRD", "GA", "IT", "Admin")
 def employees():
   conn = get_db_connection()
   employees_list = conn.execute(
@@ -2217,7 +2587,6 @@ def add_employee():
   except sqlite3.IntegrityError:
     flash("NIP / ID Karyawan sudah terdaftar!", "danger")
   finally:
->>>>>>> d314253 (Add complete IT Asset Management modules, templates, and static assets)
     conn.close()
 
   return redirect(url_for("employees"))
@@ -2698,6 +3067,7 @@ def download_template_it():
 
 @app.route("/logs")
 @login_required
+@role_required("IT", "Admin")
 def logs():
   conn = get_db_connection()
 
@@ -2766,6 +3136,7 @@ def logs():
 
 @app.route("/bast")
 @login_required
+@role_required("IT", "Admin")
 def bast_page():
   conn = get_db_connection()
   assigned_assets = conn.execute("""
@@ -2781,6 +3152,7 @@ def bast_page():
 
 @app.route("/assets/bast/<int:asset_id>")
 @login_required
+@role_required("IT", "Admin")
 def print_bast(asset_id):
   conn = get_db_connection()
   asset_data = conn.execute(
@@ -3039,6 +3411,7 @@ def delete_asset_photo(id):
 
 @app.route("/export/excel")
 @login_required
+@role_required("IT", "Admin", "User")
 def export_excel():
   conn = get_db_connection()
   df = pd.read_sql_query(
@@ -3278,6 +3651,7 @@ def delete_asset(id):
 # =========================================================================
 @app.route("/assets/labels/batch")
 @login_required
+@role_required("IT", "Admin")
 def it_labels_batch():
   category = request.args.get("category", "").strip()
   search = request.args.get("search", "").strip()
@@ -3337,6 +3711,7 @@ def it_labels_batch():
 # =========================================================================
 @app.route("/dms")
 @login_required
+@role_required("DMS", "Admin", "User")
 def index_dms():
   conn = get_db_connection()
   assets = conn.execute("SELECT * FROM assets_dms ORDER BY id ASC").fetchall()
@@ -3375,14 +3750,14 @@ def index_dms():
 
 @app.route("/dms/import-page")
 @login_required
-@role_required("DMS", "IT", "Admin")
+@role_required("DMS", "Admin")
 def import_dms_page():
   return render_template("dms_import.html")
 
 
 @app.route("/dms/import", methods=["POST"])
 @login_required
-@role_required("DMS", "IT", "Admin")
+@role_required("DMS", "Admin")
 def import_dms_excel():
   file = request.files.get("excel_file")
   if not file or file.filename == "":
@@ -3528,7 +3903,7 @@ def import_dms_excel():
 
 @app.route("/dms/add", methods=["GET", "POST"])
 @login_required
-@role_required("DMS", "IT", "Admin")
+@role_required("DMS", "Admin")
 def add_dms():
   if request.method == "POST":
     conn = get_db_connection()
@@ -3565,7 +3940,7 @@ def add_dms():
 
 @app.route("/dms/edit/<int:id>", methods=["GET", "POST"])
 @login_required
-@role_required("DMS", "IT", "Admin")
+@role_required("DMS", "Admin")
 def edit_dms(id):
   conn = get_db_connection()
   asset = conn.execute("SELECT * FROM assets_dms WHERE id = ?", (id,)).fetchone()
@@ -3609,7 +3984,7 @@ def edit_dms(id):
 
 @app.route("/dms/delete/<int:id>", methods=["POST", "GET"])
 @login_required
-@role_required("DMS", "IT", "Admin")
+@role_required("DMS", "Admin")
 def delete_dms(id):
   conn = get_db_connection()
   conn.execute("DELETE FROM assets_dms WHERE id = ?", (id,))
@@ -3648,6 +4023,7 @@ def asset_detail_dms(id):
 
 @app.route("/dms/labels/batch")
 @login_required
+@role_required("DMS", "Admin")
 def dms_labels_batch():
   category = request.args.get("category", "").strip()
   search = request.args.get("search", "").strip()
@@ -3705,6 +4081,7 @@ def dms_labels_batch():
 # =========================================================================
 @app.route("/wh")
 @login_required
+@role_required("WH", "Admin", "User")
 def index_wh():
   conn = get_db_connection()
   assets = conn.execute("SELECT * FROM assets_wh ORDER BY id ASC").fetchall()
@@ -3743,14 +4120,14 @@ def index_wh():
 
 @app.route("/wh/import-page")
 @login_required
-@role_required("WH", "IT", "Admin")
+@role_required("WH", "Admin")
 def import_wh_page():
   return render_template("wh_import.html")
 
 
 @app.route("/wh/import", methods=["POST"])
 @login_required
-@role_required("WH", "IT", "Admin")
+@role_required("WH", "Admin")
 def import_wh_excel():
   file = request.files.get("excel_file")
   if not file or file.filename == "":
@@ -3897,7 +4274,7 @@ def import_wh_excel():
 
 @app.route("/wh/add", methods=["GET", "POST"])
 @login_required
-@role_required("WH", "IT", "Admin")
+@role_required("WH", "Admin")
 def add_wh():
   if request.method == "POST":
     conn = get_db_connection()
@@ -3936,7 +4313,7 @@ def add_wh():
 
 @app.route("/wh/edit/<int:id>", methods=["GET", "POST"])
 @login_required
-@role_required("WH", "IT", "Admin")
+@role_required("WH", "Admin")
 def edit_wh(id):
   conn = get_db_connection()
   asset = conn.execute("SELECT * FROM assets_wh WHERE id = ?", (id,)).fetchone()
@@ -3982,7 +4359,7 @@ def edit_wh(id):
 
 @app.route("/wh/delete/<int:id>", methods=["POST", "GET"])
 @login_required
-@role_required("WH", "IT", "Admin")
+@role_required("WH", "Admin")
 def delete_wh(id):
   conn = get_db_connection()
   conn.execute("DELETE FROM assets_wh WHERE id = ?", (id,))
@@ -4020,6 +4397,7 @@ def asset_detail_wh(id):
 
 @app.route("/wh/labels/batch")
 @login_required
+@role_required("WH", "Admin")
 def wh_labels_batch():
   category = request.args.get("category", "").strip()
   search = request.args.get("search", "").strip()
@@ -4074,6 +4452,7 @@ def wh_labels_batch():
 
 @app.route("/wh/export/excel")
 @login_required
+@role_required("WH", "Admin", "User")
 def export_wh_excel():
   conn = get_db_connection()
   df = pd.read_sql_query(
@@ -4130,631 +4509,1818 @@ def export_wh_excel():
       download_name="Data_Asset_Warehouse_PT_SWD.xlsx",
   )
 
+
 # =========================================================================
 # MODUL ASSET QUALITY CONTROL (QC)
 # =========================================================================
 @app.route("/qc")
 @login_required
+@role_required("QC", "Admin", "User")
 def index_qc():
-    conn = get_db_connection()
-    assets = conn.execute("SELECT * FROM assets_qc ORDER BY id ASC").fetchall()
+  conn = get_db_connection()
+  assets = conn.execute("SELECT * FROM assets_qc ORDER BY id ASC").fetchall()
 
-    total_qc = len(assets)
-    ok_count = sum(1 for a in assets if (a["status"] or "").upper() in ["OK", "PAKAI"])
-    ng_count = sum(1 for a in assets if (a["status"] or "").upper() in ["NG", "RUSAK", "DISPOSAL"])
-    repair_count = sum(1 for a in assets if (a["status"] or "").upper() in ["REPAIR", "OFF", "PERBAIKAN"])
-    total_amount = sum(float(a["amount"] or 0) for a in assets)
+  total_qc = len(assets)
+  ok_count = sum(
+      1 for a in assets if (a["status"] or "").upper() in ["OK", "PAKAI"]
+  )
+  ng_count = sum(
+      1
+      for a in assets
+      if (a["status"] or "").upper() in ["NG", "RUSAK", "DISPOSAL"]
+  )
+  repair_count = sum(
+      1
+      for a in assets
+      if (a["status"] or "").upper() in ["REPAIR", "OFF", "PERBAIKAN"]
+  )
+  total_amount = sum(float(a["amount"] or 0) for a in assets)
 
-    categories = conn.execute("""
+  categories = conn.execute("""
         SELECT DISTINCT TRIM(category) as category 
         FROM assets_qc 
         WHERE category IS NOT NULL AND TRIM(category) != '' 
         ORDER BY TRIM(category) ASC
     """).fetchall()
-    conn.close()
+  conn.close()
 
-    return render_template(
-    "qc_index.html",
-    assets=assets,
-    total_qc=total_qc,
-    ok_count=ok_count,
-    ng_count=ng_count,
-    repair_count=repair_count,
-    total_amount=total_amount,  # <-- pastikan baris ini ada di app.py
-    categories=categories,
-)
+  return render_template(
+      "qc_index.html",
+      assets=assets,
+      total_qc=total_qc,
+      ok_count=ok_count,
+      ng_count=ng_count,
+      repair_count=repair_count,
+      total_amount=total_amount,
+      categories=categories,
+  )
 
 
 @app.route("/qc/import", methods=["POST"])
 @login_required
-@role_required("QC", "IT", "Admin")
+@role_required("QC", "Admin")
 def import_qc_excel():
-    file = request.files.get("excel_file")
-    if not file or file.filename == "":
-        flash("Pilih file Excel Asset QC terlebih dahulu!", "warning")
-        return redirect(url_for("index_qc"))
+  file = request.files.get("excel_file")
+  if not file or file.filename == "":
+    flash("Pilih file Excel Asset QC terlebih dahulu!", "warning")
+    return redirect(url_for("index_qc"))
 
-    try:
-        xls = pd.ExcelFile(file)
-        sheet_target = "Asset Quality Control Y2025" if "Asset Quality Control Y2025" in xls.sheet_names else xls.sheet_names[0]
-        df = pd.read_excel(xls, sheet_name=sheet_target, header=None, skiprows=5)
+  try:
+    xls = pd.ExcelFile(file)
+    sheet_target = (
+        "Asset Quality Control Y2025"
+        if "Asset Quality Control Y2025" in xls.sheet_names
+        else xls.sheet_names[0]
+    )
+    df = pd.read_excel(xls, sheet_name=sheet_target, header=None, skiprows=5)
 
-        conn = get_db_connection()
-        cursor = conn.cursor()
+    conn = get_db_connection()
+    cursor = conn.cursor()
 
-        cursor.execute("DELETE FROM assets_qc")
-        cursor.execute("DELETE FROM sqlite_sequence WHERE name='assets_qc'")
+    cursor.execute("DELETE FROM assets_qc")
+    cursor.execute("DELETE FROM sqlite_sequence WHERE name='assets_qc'")
 
-        imported_count = 0
+    imported_count = 0
 
-        for idx, row in df.iterrows():
-            raw_no = str(row[0]).strip() if pd.notna(row[0]) else ""
-            item_name = str(row[1]).strip() if pd.notna(row[1]) else ""
+    for idx, row in df.iterrows():
+      raw_no = str(row[0]).strip() if pd.notna(row[0]) else ""
+      item_name = str(row[1]).strip() if pd.notna(row[1]) else ""
 
-            if not item_name or item_name.lower() in ["nan", "item", "akan disposal", "disposal", "asset baru", "highlight remark :"]:
-                continue
-            if not raw_no or not raw_no.replace(".", "").isdigit():
-                continue
+      if not item_name or item_name.lower() in [
+          "nan",
+          "item",
+          "akan disposal",
+          "disposal",
+          "asset baru",
+          "highlight remark :",
+      ]:
+        continue
+      if not raw_no or not raw_no.replace(".", "").isdigit():
+        continue
 
-            no_urut = int(float(raw_no))
-            tag = f"QC-{no_urut:03d}"
+      no_urut = int(float(raw_no))
+      tag = f"QC-{no_urut:03d}"
 
-            location = str(row[2]).strip() if pd.notna(row[2]) and str(row[2]).strip() != "nan" else "QC"
-            serial_no = str(row[3]).strip() if pd.notna(row[3]) and str(row[3]).strip() != "nan" else "-"
-            model_spec = str(row[4]).strip() if pd.notna(row[4]) and str(row[4]).strip() != "nan" else "-"
+      location = (
+          str(row[2]).strip()
+          if pd.notna(row[2]) and str(row[2]).strip() != "nan"
+          else "QC"
+      )
+      serial_no = (
+          str(row[3]).strip()
+          if pd.notna(row[3]) and str(row[3]).strip() != "nan"
+          else "-"
+      )
+      if serial_no.endswith(".0"):
+        serial_no = serial_no[:-2]
 
-            try:
-                unit_qty = int(float(row[5])) if pd.notna(row[5]) else 1
-            except Exception:
-                unit_qty = 1
+      model_spec = (
+          str(row[4]).strip()
+          if pd.notna(row[4]) and str(row[4]).strip() != "nan"
+          else "-"
+      )
 
-            purch_raw = row[6]
-            if pd.notna(purch_raw) and str(purch_raw).strip() not in ["-", "nan"]:
-                try:
-                    purch_date = pd.to_datetime(purch_raw).strftime("%Y-%m-%d")
-                except Exception:
-                    purch_date = str(purch_raw).split()[0].strip()
-            else:
-                purch_date = "-"
+      try:
+        unit_qty = int(float(row[5])) if pd.notna(row[5]) else 1
+      except Exception:
+        unit_qty = 1
 
-            maker = str(row[7]).strip() if pd.notna(row[7]) and str(row[7]).strip() != "nan" else "-"
+      purch_raw = row[6]
+      if pd.notna(purch_raw) and str(purch_raw).strip() not in ["-", "nan"]:
+        try:
+          purch_date = pd.to_datetime(purch_raw).strftime("%Y-%m-%d")
+        except Exception:
+          purch_date = str(purch_raw).split()[0].strip()
+      else:
+        purch_date = "-"
 
-            try:
-                amount = float(row[8]) if pd.notna(row[8]) and str(row[8]).strip() not in ["-", "nan"] else 0
-            except Exception:
-                amount = 0
+      maker = (
+          str(row[7]).strip()
+          if pd.notna(row[7]) and str(row[7]).strip() != "nan"
+          else "-"
+      )
 
-            # Kondisi 2025 (kolom index 25..28) & Remark (kolom 29)
-            k_pakai = str(row[25]).strip().upper() if len(row) > 25 and pd.notna(row[25]) else ""
-            k_ng = str(row[26]).strip().upper() if len(row) > 26 and pd.notna(row[26]) else ""
-            k_off = str(row[27]).strip().upper() if len(row) > 27 and pd.notna(row[27]) else ""
-            k_rep = str(row[28]).strip().upper() if len(row) > 28 and pd.notna(row[28]) else ""
-            remark = str(row[29]).strip() if len(row) > 29 and pd.notna(row[29]) and str(row[29]).strip() != "nan" else ""
+      try:
+        amount = (
+            float(row[8])
+            if pd.notna(row[8]) and str(row[8]).strip() not in ["-", "nan"]
+            else 0
+        )
+      except Exception:
+        amount = 0
 
-            if k_ng not in ["", "-", "NAN"] or "DISPOSAL" in remark.upper():
-                status = "NG"
-            elif k_rep not in ["", "-", "NAN"]:
-                status = "Repair"
-            elif k_off not in ["", "-", "NAN"]:
-                status = "OFF"
-            else:
-                status = "OK"
+      # Deteksi otomatis posisi kolom Remark & blok bulan terakhir (kolom 57 di format 2026, kolom 29 di format 2025)
+      remark_idx = (
+          57 if len(row) > 57 else (29 if len(row) > 29 else len(row) - 1)
+      )
+      k_pakai_idx = remark_idx - 4
+      k_ng_idx = remark_idx - 3
+      k_off_idx = remark_idx - 2
+      k_rep_idx = remark_idx - 1
 
-            upper_name = item_name.upper()
-            if any(k in upper_name for k in ["TIMBANGAN", "WEIGHT", "BALANCE"]):
-                category = "Timbangan & Digital Weight"
-            elif any(k in upper_name for k in ["CALIPER", "GAUGE", "MICROMETER", "VMM", "SPECTRO", "THERMOMETER", "ANALYZER"]):
-                category = "Alat Ukur & Kalibrasi"
-            elif "JIG" in upper_name:
-                category = "Jig Check QC"
-            elif "SCANNER" in upper_name:
-                category = "Barcode Scanner"
-            else:
-                category = "Peralatan QC"
+      k_pakai = (
+          str(row[k_pakai_idx]).strip().upper()
+          if len(row) > k_pakai_idx and pd.notna(row[k_pakai_idx])
+          else ""
+      )
+      k_ng = (
+          str(row[k_ng_idx]).strip().upper()
+          if len(row) > k_ng_idx and pd.notna(row[k_ng_idx])
+          else ""
+      )
+      k_off = (
+          str(row[k_off_idx]).strip().upper()
+          if len(row) > k_off_idx and pd.notna(row[k_off_idx])
+          else ""
+      )
+      k_rep = (
+          str(row[k_rep_idx]).strip().upper()
+          if len(row) > k_rep_idx and pd.notna(row[k_rep_idx])
+          else ""
+      )
+      remark = (
+          str(row[remark_idx]).strip()
+          if len(row) > remark_idx
+          and pd.notna(row[remark_idx])
+          and str(row[remark_idx]).strip().lower() != "nan"
+          else ""
+      )
 
-            cursor.execute(
-                """
+      remark_upper = remark.upper()
+      if (
+          k_ng not in ["", "-", "NAN"]
+          or "DISPOSAL" in remark_upper
+          or remark_upper.startswith("NG")
+          or "MATI" in remark_upper
+      ):
+        status = "NG"
+      elif k_rep not in ["", "-", "NAN"] or "REPAIR" in remark_upper:
+        status = "Repair"
+      elif k_off not in ["", "-", "NAN"] or "TIDAK DI PAKAI" in remark_upper:
+        status = "OFF"
+      else:
+        status = "OK"
+
+      upper_name = item_name.upper()
+      if any(k in upper_name for k in ["TIMBANGAN", "WEIGHT", "BALANCE"]):
+        category = "Timbangan & Digital Weight"
+      elif any(
+          k in upper_name
+          for k in [
+              "CALIPER",
+              "GAUGE",
+              "MICROMETER",
+              "VMM",
+              "SPECTRO",
+              "THERMOMETER",
+              "ANALYZER",
+          ]
+      ):
+        category = "Alat Ukur & Kalibrasi"
+      elif "JIG" in upper_name:
+        category = "Jig Check QC"
+      elif "SCANNER" in upper_name:
+        category = "Barcode Scanner"
+      else:
+        category = "Peralatan QC"
+
+      cursor.execute(
+          """
                 INSERT OR IGNORE INTO assets_qc 
                 (asset_tag, name, category, location, serial_number, model_spec, unit_qty, purchase_date, maker, amount, status, notes)
                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
-                (tag, item_name, category, location, serial_no, model_spec, unit_qty, purch_date, maker, amount, status, remark),
-            )
-            imported_count += 1
+          (
+              tag,
+              item_name,
+              category,
+              location,
+              serial_no,
+              model_spec,
+              unit_qty,
+              purch_date,
+              maker,
+              amount,
+              status,
+              remark,
+          ),
+      )
+      imported_count += 1
 
-        conn.commit()
-        conn.close()
-        flash(f"🎉 Berhasil mengimpor {imported_count} data Asset Quality Control (QC)!", "success")
-    except Exception as e:
-        flash(f"❌ Gagal membaca Excel Asset QC: {str(e)}", "danger")
+    conn.commit()
+    conn.close()
+    flash(
+        f"🎉 Berhasil mengimpor {imported_count} data Asset Quality Control"
+        " (QC)!",
+        "success",
+    )
+  except Exception as e:
+    flash(f"❌ Gagal membaca Excel Asset QC: {str(e)}", "danger")
 
-    return redirect(url_for("index_qc"))
+  return redirect(url_for("index_qc"))
 
 
 @app.route("/qc/add", methods=["GET", "POST"])
 @login_required
-@role_required("QC", "IT", "Admin")
+@role_required("QC", "Admin")
 def add_qc():
-    if request.method == "POST":
-        conn = get_db_connection()
-        try:
-            conn.execute(
-                """
+  if request.method == "POST":
+    conn = get_db_connection()
+    try:
+      conn.execute(
+          """
                 INSERT INTO assets_qc 
                 (asset_tag, name, category, location, serial_number, model_spec, unit_qty, purchase_date, maker, amount, status, notes)
                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
-                (
-                    request.form["asset_tag"].strip(),
-                    request.form["name"].strip(),
-                    request.form["category"].strip(),
-                    request.form["location"].strip(),
-                    request.form.get("serial_number", "-").strip(),
-                    request.form.get("model_spec", "-").strip(),
-                    int(request.form.get("unit_qty", 1) or 1),
-                    request.form.get("purchase_date", "-").strip(),
-                    request.form.get("maker", "-").strip(),
-                    float(request.form.get("amount", 0) or 0),
-                    request.form.get("status", "OK"),
-                    request.form.get("notes", "").strip(),
-                ),
-            )
-            conn.commit()
-            flash("✨ Data Asset QC berhasil ditambahkan!", "success")
-            return redirect(url_for("index_qc"))
-        except sqlite3.IntegrityError:
-            flash("⚠️ No Asset / Tag QC sudah terdaftar!", "danger")
-        finally:
-            conn.close()
-    return render_template("qc_form.html", asset=None)
+          (
+              request.form["asset_tag"].strip(),
+              request.form["name"].strip(),
+              request.form["category"].strip(),
+              request.form["location"].strip(),
+              request.form.get("serial_number", "-").strip(),
+              request.form.get("model_spec", "-").strip(),
+              int(request.form.get("unit_qty", 1) or 1),
+              request.form.get("purchase_date", "-").strip(),
+              request.form.get("maker", "-").strip(),
+              float(request.form.get("amount", 0) or 0),
+              request.form.get("status", "OK"),
+              request.form.get("notes", "").strip(),
+          ),
+      )
+      conn.commit()
+      flash("✨ Data Asset QC berhasil ditambahkan!", "success")
+      return redirect(url_for("index_qc"))
+    except sqlite3.IntegrityError:
+      flash("⚠️ No Asset / Tag QC sudah terdaftar!", "danger")
+    finally:
+      conn.close()
+  return render_template("qc_form.html", asset=None)
 
 
 @app.route("/qc/edit/<int:id>", methods=["GET", "POST"])
 @login_required
-@role_required("QC", "IT", "Admin")
+@role_required("QC", "Admin")
 def edit_qc(id):
-    conn = get_db_connection()
-    asset = conn.execute("SELECT * FROM assets_qc WHERE id = ?", (id,)).fetchone()
-    if not asset:
-        conn.close()
-        flash("Asset QC tidak ditemukan!", "danger")
-        return redirect(url_for("index_qc"))
+  conn = get_db_connection()
+  asset = conn.execute("SELECT * FROM assets_qc WHERE id = ?", (id,)).fetchone()
+  if not asset:
+    conn.close()
+    flash("Asset QC tidak ditemukan!", "danger")
+    return redirect(url_for("index_qc"))
 
-    if request.method == "POST":
-        conn.execute(
-            """
+  if request.method == "POST":
+    conn.execute(
+        """
             UPDATE assets_qc SET
                 asset_tag = ?, name = ?, category = ?, location = ?,
                 serial_number = ?, model_spec = ?, unit_qty = ?,
                 purchase_date = ?, maker = ?, amount = ?, status = ?, notes = ?
             WHERE id = ?
             """,
-            (
-                request.form["asset_tag"].strip(),
-                request.form["name"].strip(),
-                request.form["category"].strip(),
-                request.form["location"].strip(),
-                request.form.get("serial_number", "-").strip(),
-                request.form.get("model_spec", "-").strip(),
-                int(request.form.get("unit_qty", 1) or 1),
-                request.form.get("purchase_date", "-").strip(),
-                request.form.get("maker", "-").strip(),
-                float(request.form.get("amount", 0) or 0),
-                request.form.get("status", "OK"),
-                request.form.get("notes", "").strip(),
-                id,
-            ),
-        )
-        conn.commit()
-        conn.close()
-        flash("✏️ Data Asset QC berhasil diperbarui!", "success")
-        return redirect(url_for("index_qc"))
-
+        (
+            request.form["asset_tag"].strip(),
+            request.form["name"].strip(),
+            request.form["category"].strip(),
+            request.form["location"].strip(),
+            request.form.get("serial_number", "-").strip(),
+            request.form.get("model_spec", "-").strip(),
+            int(request.form.get("unit_qty", 1) or 1),
+            request.form.get("purchase_date", "-").strip(),
+            request.form.get("maker", "-").strip(),
+            float(request.form.get("amount", 0) or 0),
+            request.form.get("status", "OK"),
+            request.form.get("notes", "").strip(),
+            id,
+        ),
+    )
+    conn.commit()
     conn.close()
-    return render_template("qc_form.html", asset=asset)
+    flash("✏️ Data Asset QC berhasil diperbarui!", "success")
+    return redirect(url_for("index_qc"))
+
+  conn.close()
+  return render_template("qc_form.html", asset=asset)
 
 
 @app.route("/qc/delete/<int:id>", methods=["POST", "GET"])
 @login_required
-@role_required("QC", "IT", "Admin")
+@role_required("QC", "Admin")
 def delete_qc(id):
-    conn = get_db_connection()
-    conn.execute("DELETE FROM assets_qc WHERE id = ?", (id,))
-    conn.commit()
-    conn.close()
-    flash("🗑️ Data Asset QC berhasil dihapus.", "info")
-    return redirect(url_for("index_qc"))
+  conn = get_db_connection()
+  conn.execute("DELETE FROM assets_qc WHERE id = ?", (id,))
+  conn.commit()
+  conn.close()
+  flash("🗑️ Data Asset QC berhasil dihapus.", "info")
+  return redirect(url_for("index_qc"))
 
 
 @app.route("/qc/asset/<int:id>")
 def asset_detail_qc(id):
-    conn = get_db_connection()
-    asset = conn.execute("SELECT * FROM assets_qc WHERE id = ?", (id,)).fetchone()
-    conn.close()
+  conn = get_db_connection()
+  asset = conn.execute("SELECT * FROM assets_qc WHERE id = ?", (id,)).fetchone()
+  conn.close()
 
-    if not asset:
-        flash("Asset QC tidak ditemukan!", "danger")
-        return redirect(url_for("index_qc"))
+  if not asset:
+    flash("Asset QC tidak ditemukan!", "danger")
+    return redirect(url_for("index_qc"))
 
-    qr_data = f"{get_base_url()}/qc/asset/{asset['id']}"
-    img = qrcode.make(qr_data)
-    buf = io.BytesIO()
-    img.save(buf, format="PNG")
-    qr_code_base64 = base64.b64encode(buf.getvalue()).decode("utf-8")
+  qr_data = f"{get_base_url()}/qc/asset/{asset['id']}"
+  img = qrcode.make(qr_data)
+  buf = io.BytesIO()
+  img.save(buf, format="PNG")
+  qr_code_base64 = base64.b64encode(buf.getvalue()).decode("utf-8")
 
-    current_update_date = get_audit_update_date()
+  current_update_date = get_audit_update_date()
 
-    return render_template(
-        "qc_asset_detail.html",
-        asset=asset,
-        qr_code=qr_code_base64,
-        current_update_date=current_update_date,
-    )
+  return render_template(
+      "qc_asset_detail.html",
+      asset=asset,
+      qr_code=qr_code_base64,
+      current_update_date=current_update_date,
+  )
 
 
 @app.route("/qc/labels/batch")
 @login_required
+@role_required("QC", "Admin")
 def qc_labels_batch():
-    category = request.args.get("category", "").strip()
-    search = request.args.get("search", "").strip()
+  category = request.args.get("category", "").strip()
+  search = request.args.get("search", "").strip()
 
-    conn = get_db_connection()
-    categories = conn.execute("""
+  conn = get_db_connection()
+  categories = conn.execute("""
         SELECT DISTINCT TRIM(category) as category 
         FROM assets_qc 
         WHERE category IS NOT NULL AND TRIM(category) != '' 
         ORDER BY TRIM(category) ASC
     """).fetchall()
 
-    query = "SELECT * FROM assets_qc WHERE 1=1"
-    params = []
+  query = "SELECT * FROM assets_qc WHERE 1=1"
+  params = []
 
-    if category:
-        query += " AND LOWER(TRIM(category)) = LOWER(TRIM(?))"
-        params.append(category)
+  if category:
+    query += " AND LOWER(TRIM(category)) = LOWER(TRIM(?))"
+    params.append(category)
 
-    if search:
-        query += " AND (LOWER(name) LIKE LOWER(?) OR LOWER(asset_tag) LIKE LOWER(?) OR LOWER(location) LIKE LOWER(?))"
-        params.extend([f"%{search}%", f"%{search}%", f"%{search}%"])
-
-    query += " ORDER BY id ASC"
-    raw_assets = conn.execute(query, params).fetchall()
-    conn.close()
-
-    assets = []
-    for row in raw_assets:
-        item = dict(row)
-        qr_data = f"{get_base_url()}/qc/asset/{item['id']}"
-        img = qrcode.make(qr_data)
-        buf = io.BytesIO()
-        img.save(buf, format="PNG")
-        item["qr_code"] = base64.b64encode(buf.getvalue()).decode("utf-8")
-        assets.append(item)
-
-    current_update_date = get_audit_update_date()
-
-    return render_template(
-        "qc_label_batch.html",
-        assets=assets,
-        categories=categories,
-        selected_category=category,
-        search_query=search,
-        current_update_date=current_update_date,
+  if search:
+    query += (
+        " AND (LOWER(name) LIKE LOWER(?) OR LOWER(asset_tag) LIKE LOWER(?) OR"
+        " LOWER(location) LIKE LOWER(?))"
     )
+    params.extend([f"%{search}%", f"%{search}%", f"%{search}%"])
+
+  query += " ORDER BY id ASC"
+  raw_assets = conn.execute(query, params).fetchall()
+  conn.close()
+
+  assets = []
+  for row in raw_assets:
+    item = dict(row)
+    qr_data = f"{get_base_url()}/qc/asset/{item['id']}"
+    img = qrcode.make(qr_data)
+    buf = io.BytesIO()
+    img.save(buf, format="PNG")
+    item["qr_code"] = base64.b64encode(buf.getvalue()).decode("utf-8")
+    assets.append(item)
+
+  current_update_date = get_audit_update_date()
+
+  return render_template(
+      "qc_label_batch.html",
+      assets=assets,
+      categories=categories,
+      selected_category=category,
+      search_query=search,
+      current_update_date=current_update_date,
+  )
+
 
 # =========================================================================
 # MODUL ASSET INJECTION (INJ)
 # =========================================================================
+INJ_DEFAULT_CATEGORIES = [
+    "MAINTENANCE",
+    "WH RESIN",
+    "Molding",
+    "INJECTION",
+    "ASSY",
+    "OFFICE",
+]
+
+
+def get_inj_categories(conn):
+  rows = conn.execute("""
+        SELECT DISTINCT TRIM(category) as category
+        FROM assets_injection
+        WHERE category IS NOT NULL AND TRIM(category) != ''
+        ORDER BY TRIM(category) ASC
+    """).fetchall()
+  db_cats = [
+      "MAINTENANCE" if r["category"].strip().upper() == "MAINTENACE" else r["category"].strip()
+      for r in rows
+  ]
+  merged = list(INJ_DEFAULT_CATEGORIES)
+  for c in db_cats:
+    if c not in merged:
+      merged.append(c)
+  return merged
+
+
+def parse_inj_amount(val):
+  if val is None or (isinstance(val, float) and pd.isna(val)):
+    return 0.0
+  s = str(val).strip()
+  if s in ["", "-", "nan", "NaN", "None"]:
+    return 0.0
+  # Bersihkan format mata uang Indonesia seperti "Rp 27.500.000"
+  if "rp" in s.lower():
+    s = re.sub(r"[^0-9,]", "", s).replace(",", ".")
+  else:
+    s = re.sub(r"[^0-9.-]", "", s)
+  try:
+    return float(s) if s else 0.0
+  except Exception:
+    return 0.0
+
+
+def parse_inj_purch_date(val):
+  if val is None or (isinstance(val, float) and pd.isna(val)):
+    return "-"
+  s = str(val).strip()
+  if s in ["", "-", "nan", "NaN", "None"]:
+    return "-"
+  if s.endswith(".0"):
+    s = s[:-2]
+  if " " in s:
+    s = s.split()[0]
+  if len(s) == 8 and s.isdigit():
+    return f"{s[:4]}-{s[4:6]}-{s[6:8]}"
+  if len(s) == 6 and s.isdigit():
+    return f"{s[:4]}-{s[4:6]}"
+  return s
+
+
 @app.route("/injection")
 @login_required
+@role_required("INJ", "Admin", "User")
 def index_inj():
-    conn = get_db_connection()
-    assets = conn.execute("SELECT * FROM assets_injection ORDER BY id ASC").fetchall()
+  conn = get_db_connection()
+  assets = conn.execute(
+      "SELECT * FROM assets_injection ORDER BY id ASC"
+  ).fetchall()
 
-    total_inj = len(assets)
-    ok_count = sum(1 for a in assets if (a["status"] or "").upper() in ["OK", "0K", "PAKAI"])
-    ng_count = sum(1 for a in assets if (a["status"] or "").upper() in ["NG", "RUSAK", "DISPOSAL"])
-    repair_count = sum(1 for a in assets if (a["status"] or "").upper() in ["REPAIR", "OFF", "PERBAIKAN"])
-    total_amount = sum(float(a["amount"] or 0) for a in assets)
+  total_inj = len(assets)
+  total_units = sum(int(a["unit_qty"] or 1) for a in assets)
+  ok_count = sum(
+      1 for a in assets if (a["status"] or "").upper() in ["OK", "0K", "PAKAI"]
+  )
+  ng_count = sum(
+      1
+      for a in assets
+      if (a["status"] or "").upper() in ["NG", "RUSAK", "DISPOSAL"]
+  )
+  repair_count = sum(
+      1
+      for a in assets
+      if (a["status"] or "").upper() in ["REPAIR", "OFF", "PERBAIKAN"]
+  )
+  total_amount = sum(float(a["amount"] or 0) for a in assets)
 
-    categories = conn.execute("""
+  categories = conn.execute("""
         SELECT DISTINCT TRIM(category) as category 
         FROM assets_injection 
         WHERE category IS NOT NULL AND TRIM(category) != '' 
         ORDER BY TRIM(category) ASC
     """).fetchall()
-    conn.close()
+  conn.close()
 
-    return render_template(
-        "inj_index.html",
-        assets=assets,
-        total_inj=total_inj,
-        ok_count=ok_count,
-        ng_count=ng_count,
-        repair_count=repair_count,
-        total_amount=total_amount,
-        categories=categories,
-    )
+  return render_template(
+      "inj_index.html",
+      assets=assets,
+      total_inj=total_inj,
+      total_units=total_units,
+      ok_count=ok_count,
+      ng_count=ng_count,
+      repair_count=repair_count,
+      total_amount=total_amount,
+      categories=categories,
+  )
 
 
 @app.route("/injection/import", methods=["POST"])
 @login_required
-@role_required("INJ", "IT", "Admin")
+@role_required("INJ", "Admin")
 def import_inj_excel():
-    file = request.files.get("excel_file")
-    if not file or file.filename == "":
-        flash("Pilih file Excel Asset Injection terlebih dahulu!", "warning")
-        return redirect(url_for("index_inj"))
+  file = request.files.get("excel_file")
+  if not file or file.filename == "":
+    flash("Pilih file Excel Asset Injection terlebih dahulu!", "warning")
+    return redirect(url_for("index_inj"))
 
-    try:
-        xls = pd.ExcelFile(file)
-        sheet_target = next((s for s in xls.sheet_names if "Fixed Asset Inventory" in s), xls.sheet_names[0])
-        df = pd.read_excel(xls, sheet_name=sheet_target, header=None, skiprows=5)
+  try:
+    xls = pd.ExcelFile(file)
+    sheet_target = next(
+        (s for s in xls.sheet_names if "Fixed Asset Inventory" in s),
+        xls.sheet_names[0],
+    )
+    # Header berada di baris ke-4 (index 3), data mulai baris ke-5 (skiprows=4)
+    df = pd.read_excel(xls, sheet_name=sheet_target, header=None, skiprows=4)
 
-        conn = get_db_connection()
-        cursor = conn.cursor()
+    conn = get_db_connection()
+    cursor = conn.cursor()
 
-        cursor.execute("DELETE FROM assets_injection")
-        cursor.execute("DELETE FROM sqlite_sequence WHERE name='assets_injection'")
+    cursor.execute("DELETE FROM assets_injection")
+    cursor.execute("DELETE FROM sqlite_sequence WHERE name='assets_injection'")
 
-        current_cat = "MESIN INJECTION MOLDING"
-        used_tags = set()
-        imported_count = 0
+    used_tags = set()
+    imported_count = 0
+    total_unit_count = 0
 
-        for idx, row in df.iterrows():
-            col0 = str(row[0]).strip() if pd.notna(row[0]) else ""
-            col1 = str(row[1]).strip() if pd.notna(row[1]) else ""
+    for idx, row in df.iterrows():
+      col0 = str(row[0]).strip() if pd.notna(row[0]) else ""
+      col1 = str(row[1]).strip() if pd.notna(row[1]) else ""
 
-            if col0.lower() in ["note", "red", "yellow", "green"]:
-                break
-            if not col1 or col1.lower() == "nan":
-                continue
+      if col0.lower() in ["note", "red", "yellow", "green", "no asset"]:
+        if col0.lower() == "no asset":
+          continue
+        break
+      if not col1 or col1.lower() == "nan":
+        continue
 
-            # Header sub-kategori di Excel (A, B, C, ..., I)
-            if col0.isalpha() and len(col0) <= 2 and col0.upper() != "QC":
-                current_cat = col1
-                continue
+      # Kolom 0: No asset -> INJ-001 .. INJ-149
+      if col0.endswith(".0"):
+        col0 = col0[:-2]
+      clean_no = (
+          col0.zfill(3)
+          if col0.isdigit()
+          else (col0 if col0 else f"{imported_count + 1:03d}")
+      )
+      base_tag = clean_no if clean_no.upper().startswith("INJ-") else f"INJ-{clean_no}"
+      tag = base_tag
+      suffix = 2
+      while tag in used_tags:
+        tag = f"{base_tag}-{suffix}"
+        suffix += 1
+      used_tags.add(tag)
 
-            # Bentuk No Asset unik (misal INJ-001, INJ-193, INJ-QC)
-            clean_no = col0.zfill(3) if col0.isdigit() else (col0 if col0 else f"{imported_count + 1:03d}")
-            base_tag = f"INJ-{clean_no}"
-            tag = base_tag
-            suffix = 2
-            while tag in used_tags:
-                tag = f"{base_tag}-{suffix}"
-                suffix += 1
-            used_tags.add(tag)
+      # Kolom 2: Kategori (MAINTENANCE, WH RESIN, Molding, INJECTION, ASSY, OFFICE)
+      raw_cat = (
+          str(row[2]).strip()
+          if len(row) > 2 and pd.notna(row[2]) and str(row[2]).strip() != "nan"
+          else "MAINTENANCE"
+      )
+      category = "MAINTENANCE" if raw_cat.upper() == "MAINTENACE" else raw_cat
 
-            location = str(row[2]).strip() if pd.notna(row[2]) and str(row[2]).strip() != "nan" else "INJECTION"
-            spek = str(row[3]).strip() if pd.notna(row[3]) and str(row[3]).strip() != "nan" else "-"
+      # Kolom 3: Serial number -> model_spec
+      spek = (
+          str(row[3]).strip()
+          if len(row) > 3 and pd.notna(row[3]) and str(row[3]).strip() != "nan"
+          else "-"
+      )
 
-            try:
-                unit_qty = int(float(row[4])) if pd.notna(row[4]) else 1
-            except Exception:
-                unit_qty = 1
+      # Kolom 4: Maker
+      maker = (
+          str(row[4]).strip()
+          if len(row) > 4 and pd.notna(row[4]) and str(row[4]).strip() != "nan"
+          else "-"
+      )
 
-            purch_raw = str(row[5]).strip() if pd.notna(row[5]) and str(row[5]).strip() not in ["-", "nan"] else "-"
-            if purch_raw.endswith(".0"):
-                purch_raw = purch_raw[:-2]
-            if len(purch_raw) == 8 and purch_raw.isdigit():
-                purch_date = f"{purch_raw[:4]}-{purch_raw[4:6]}-{purch_raw[6:8]}"
-            elif len(purch_raw) == 6 and purch_raw.isdigit():
-                purch_date = f"{purch_raw[:4]}-{purch_raw[4:6]}"
-            elif " " in purch_raw:
-                purch_date = purch_raw.split()[0]
-            else:
-                purch_date = purch_raw
+      # Kolom 5: Lokasi
+      location = (
+          str(row[5]).strip()
+          if len(row) > 5 and pd.notna(row[5]) and str(row[5]).strip() != "nan"
+          else "INJECTION"
+      )
 
-            maker = str(row[6]).strip() if pd.notna(row[6]) and str(row[6]).strip() != "nan" else "-"
+      # Kolom 6: Purch order -> purchase_date
+      purch_date = parse_inj_purch_date(row[6] if len(row) > 6 else None)
 
-            try:
-                amount = float(row[7]) if pd.notna(row[7]) and str(row[7]).strip() not in ["-", "nan"] else 0
-            except Exception:
-                amount = 0
+      # Kolom 7: Amount
+      amount = parse_inj_amount(row[7] if len(row) > 7 else 0)
 
-            # Kondisi 2026 (kolom 44..47) -> fallback ke Kondisi 2025 (kolom 40..43)
-            k26_ok = str(row[44]).strip().upper() if len(row) > 44 and pd.notna(row[44]) else ""
-            k26_ng = str(row[45]).strip().upper() if len(row) > 45 and pd.notna(row[45]) else ""
-            k26_off = str(row[46]).strip().upper() if len(row) > 46 and pd.notna(row[46]) else ""
-            k26_rep = str(row[47]).strip().upper() if len(row) > 47 and pd.notna(row[47]) else ""
-            remark = str(row[48]).strip() if len(row) > 48 and pd.notna(row[48]) and str(row[48]).strip() != "nan" else ""
+      # Kolom 8: Kondisi 2026 (OK, 0K, NG, OFF)
+      kondisi_raw = (
+          str(row[8]).strip().upper()
+          if len(row) > 8 and pd.notna(row[8]) and str(row[8]).strip() != "nan"
+          else "OK"
+      )
+      if kondisi_raw in ["OK", "0K", "PAKAI"]:
+        status = "OK"
+      elif kondisi_raw in ["NG", "RUSAK", "DISPOSAL"]:
+        status = "NG"
+      elif kondisi_raw in ["OFF", "REPAIR", "PERBAIKAN"]:
+        status = "OFF"
+      else:
+        status = kondisi_raw or "OK"
 
-            if k26_ng not in ["", "-", ",-", "NAN"] or "DISPOSAL" in remark.upper():
-                status = "NG"
-            elif k26_rep not in ["", "-", ",-", "NAN"]:
-                status = "Repair"
-            elif k26_off not in ["", "-", ",-", "NAN"]:
-                status = "OFF"
-            else:
-                status = "OK"
+      # Kolom 9: STATUS kepemilikan/keterangan (SWD, DISPOSAL, SWD (SECOND), MODIFIKASI LINE MC 10)
+      status_ket = (
+          str(row[9]).strip()
+          if len(row) > 9 and pd.notna(row[9]) and str(row[9]).strip() != "nan"
+          else "SWD"
+      )
+      if "DISPOSAL" in status_ket.upper():
+        status = "NG"
 
-            cursor.execute(
-                """
+      # Kolom 10: Unit -> unit_qty
+      try:
+        unit_qty = int(float(row[10])) if len(row) > 10 and pd.notna(row[10]) else 1
+        if unit_qty < 1:
+          unit_qty = 1
+      except Exception:
+        unit_qty = 1
+
+      cursor.execute(
+          """
                 INSERT OR IGNORE INTO assets_injection
                 (asset_tag, name, category, location, model_spec, unit_qty, purchase_date, maker, amount, status, notes)
                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
-                (tag, col1, current_cat, location, spek, unit_qty, purch_date, maker, amount, status, remark),
-            )
-            imported_count += 1
+          (
+              tag,
+              col1,
+              category,
+              location,
+              spek,
+              unit_qty,
+              purch_date,
+              maker,
+              amount,
+              status,
+              status_ket,
+          ),
+      )
+      imported_count += 1
+      total_unit_count += unit_qty
 
-        conn.commit()
-        conn.close()
-        flash(f"🎉 Berhasil mengimpor {imported_count} data Asset Injection!", "success")
-    except Exception as e:
-        flash(f"❌ Gagal membaca Excel Asset Injection: {str(e)}", "danger")
+    conn.commit()
+    conn.close()
+    flash(
+        f"🎉 Berhasil mengimpor {imported_count} master data ({total_unit_count} total unit) Asset Injection!",
+        "success",
+    )
+  except Exception as e:
+    flash(f"❌ Gagal membaca Excel Asset Injection: {str(e)}", "danger")
 
-    return redirect(url_for("index_inj"))
+  return redirect(url_for("index_inj"))
 
 
 @app.route("/injection/add", methods=["GET", "POST"])
 @login_required
-@role_required("INJ", "IT", "Admin")
+@role_required("INJ", "Admin")
 def add_inj():
-    if request.method == "POST":
-        conn = get_db_connection()
-        try:
-            conn.execute(
-                """
-                INSERT INTO assets_injection
-                (asset_tag, name, category, location, model_spec, unit_qty, purchase_date, maker, amount, status, notes)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-                """,
-                (
-                    request.form["asset_tag"].strip(),
-                    request.form["name"].strip(),
-                    request.form["category"].strip(),
-                    request.form["location"].strip(),
-                    request.form.get("model_spec", "-").strip(),
-                    int(request.form.get("unit_qty", 1) or 1),
-                    request.form.get("purchase_date", "-").strip(),
-                    request.form.get("maker", "-").strip(),
-                    float(request.form.get("amount", 0) or 0),
-                    request.form.get("status", "OK"),
-                    request.form.get("notes", "").strip(),
-                ),
-            )
-            conn.commit()
-            flash("✨ Data Asset Injection berhasil ditambahkan!", "success")
-            return redirect(url_for("index_inj"))
-        except sqlite3.IntegrityError:
-            flash("⚠️ No Asset Injection sudah terdaftar!", "danger")
-        finally:
-            conn.close()
-    return render_template("inj_form.html", asset=None)
+  conn = get_db_connection()
+  categories = get_inj_categories(conn)
+
+  if request.method == "POST":
+    base_tag = request.form["asset_tag"].strip()
+    name = request.form["name"].strip()
+    category = request.form["category"].strip()
+    if category.upper() == "MAINTENACE":
+      category = "MAINTENANCE"
+    location = request.form["location"].strip()
+    model_spec = request.form.get("model_spec", "-").strip() or "-"
+    try:
+      unit_qty = max(1, int(request.form.get("unit_qty", 1) or 1))
+    except Exception:
+      unit_qty = 1
+    split_qr = request.form.get("split_qr") == "1"
+    purchase_date = request.form.get("purchase_date", "-").strip() or "-"
+    maker = request.form.get("maker", "-").strip() or "-"
+    amount = parse_inj_amount(request.form.get("amount", 0))
+    status = request.form.get("status", "OK").strip()
+    notes = request.form.get("notes", "SWD").strip() or "SWD"
+
+    try:
+      if unit_qty > 1 and split_qr:
+        # Pecah otomatis menjadi tag unik per unit (misal INJ-RAK-001 .. INJ-RAK-010)
+        pad = max(3, len(str(unit_qty)))
+        for idx in range(1, unit_qty + 1):
+          item_tag = f"{base_tag}-{str(idx).zfill(pad)}"
+          item_note = f"{notes} | Unit {idx}/{unit_qty}" if notes else f"Unit {idx}/{unit_qty}"
+          conn.execute(
+              """
+                    INSERT INTO assets_injection
+                    (asset_tag, name, category, location, model_spec, unit_qty, purchase_date, maker, amount, status, notes)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    """,
+              (
+                  item_tag,
+                  name,
+                  category,
+                  location,
+                  model_spec,
+                  1,
+                  purchase_date,
+                  maker,
+                  amount,
+                  status,
+                  item_note,
+              ),
+          )
+        conn.commit()
+        flash(
+            f"✨ Berhasil menambahkan {unit_qty} unit terpisah ({base_tag}-{str(1).zfill(pad)} s/d {base_tag}-{str(unit_qty).zfill(pad)}) dengan QR unik masing-masing!",
+            "success",
+        )
+      else:
+        conn.execute(
+            """
+                  INSERT INTO assets_injection
+                  (asset_tag, name, category, location, model_spec, unit_qty, purchase_date, maker, amount, status, notes)
+                  VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                  """,
+            (
+                base_tag,
+                name,
+                category,
+                location,
+                model_spec,
+                unit_qty,
+                purchase_date,
+                maker,
+                amount,
+                status,
+                notes,
+            ),
+        )
+        conn.commit()
+        flash("✨ Data Asset Injection berhasil ditambahkan!", "success")
+      conn.close()
+      return redirect(url_for("index_inj"))
+    except sqlite3.IntegrityError:
+      conn.rollback()
+      flash("⚠️ No Asset Injection sudah terdaftar (duplikat tag)!", "danger")
+
+  conn.close()
+  return render_template("inj_form.html", asset=None, categories=categories)
 
 
 @app.route("/injection/edit/<int:id>", methods=["GET", "POST"])
 @login_required
-@role_required("INJ", "IT", "Admin")
+@role_required("INJ", "Admin")
 def edit_inj(id):
-    conn = get_db_connection()
-    asset = conn.execute("SELECT * FROM assets_injection WHERE id = ?", (id,)).fetchone()
-    if not asset:
-        conn.close()
-        flash("Asset Injection tidak ditemukan!", "danger")
-        return redirect(url_for("index_inj"))
-
-    if request.method == "POST":
-        conn.execute(
-            """
-            UPDATE assets_injection SET
-                asset_tag = ?, name = ?, category = ?, location = ?,
-                model_spec = ?, unit_qty = ?, purchase_date = ?,
-                maker = ?, amount = ?, status = ?, notes = ?
-            WHERE id = ?
-            """,
-            (
-                request.form["asset_tag"].strip(),
-                request.form["name"].strip(),
-                request.form["category"].strip(),
-                request.form["location"].strip(),
-                request.form.get("model_spec", "-").strip(),
-                int(request.form.get("unit_qty", 1) or 1),
-                request.form.get("purchase_date", "-").strip(),
-                request.form.get("maker", "-").strip(),
-                float(request.form.get("amount", 0) or 0),
-                request.form.get("status", "OK"),
-                request.form.get("notes", "").strip(),
-                id,
-            ),
-        )
-        conn.commit()
-        conn.close()
-        flash("✏️ Data Asset Injection berhasil diperbarui!", "success")
-        return redirect(url_for("index_inj"))
-
+  conn = get_db_connection()
+  asset = conn.execute(
+      "SELECT * FROM assets_injection WHERE id = ?", (id,)
+  ).fetchone()
+  if not asset:
     conn.close()
-    return render_template("inj_form.html", asset=asset)
+    flash("Asset Injection tidak ditemukan!", "danger")
+    return redirect(url_for("index_inj"))
+
+  categories = get_inj_categories(conn)
+
+  if request.method == "POST":
+    category = request.form["category"].strip()
+    if category.upper() == "MAINTENACE":
+      category = "MAINTENANCE"
+    try:
+      unit_qty = max(1, int(request.form.get("unit_qty", 1) or 1))
+    except Exception:
+      unit_qty = 1
+
+    try:
+      conn.execute(
+          """
+              UPDATE assets_injection SET
+                  asset_tag = ?, name = ?, category = ?, location = ?,
+                  model_spec = ?, unit_qty = ?, purchase_date = ?,
+                  maker = ?, amount = ?, status = ?, notes = ?
+              WHERE id = ?
+              """,
+          (
+              request.form["asset_tag"].strip(),
+              request.form["name"].strip(),
+              category,
+              request.form["location"].strip(),
+              request.form.get("model_spec", "-").strip() or "-",
+              unit_qty,
+              request.form.get("purchase_date", "-").strip() or "-",
+              request.form.get("maker", "-").strip() or "-",
+              parse_inj_amount(request.form.get("amount", 0)),
+              request.form.get("status", "OK").strip(),
+              request.form.get("notes", "SWD").strip() or "SWD",
+              id,
+          ),
+      )
+      conn.commit()
+      conn.close()
+      flash("✏️ Data Asset Injection berhasil diperbarui!", "success")
+      return redirect(url_for("index_inj"))
+    except sqlite3.IntegrityError:
+      conn.rollback()
+      flash("⚠️ No Asset Injection sudah digunakan oleh aset lain!", "danger")
+
+  conn.close()
+  return render_template("inj_form.html", asset=asset, categories=categories)
 
 
 @app.route("/injection/delete/<int:id>", methods=["POST", "GET"])
 @login_required
-@role_required("INJ", "IT", "Admin")
+@role_required("INJ", "Admin")
 def delete_inj(id):
-    conn = get_db_connection()
-    conn.execute("DELETE FROM assets_injection WHERE id = ?", (id,))
-    conn.commit()
-    conn.close()
-    flash("🗑️ Data Asset Injection berhasil dihapus.", "info")
-    return redirect(url_for("index_inj"))
+  conn = get_db_connection()
+  conn.execute("DELETE FROM assets_injection WHERE id = ?", (id,))
+  conn.commit()
+  conn.close()
+  flash("🗑️ Data Asset Injection berhasil dihapus.", "info")
+  return redirect(url_for("index_inj"))
 
 
 @app.route("/injection/asset/<int:id>")
 def asset_detail_inj(id):
-    conn = get_db_connection()
-    asset = conn.execute("SELECT * FROM assets_injection WHERE id = ?", (id,)).fetchone()
-    conn.close()
+  conn = get_db_connection()
+  asset = conn.execute(
+      "SELECT * FROM assets_injection WHERE id = ?", (id,)
+  ).fetchone()
+  conn.close()
 
-    if not asset:
-        flash("Asset Injection tidak ditemukan!", "danger")
-        return redirect(url_for("index_inj"))
+  if not asset:
+    flash("Asset Injection tidak ditemukan!", "danger")
+    return redirect(url_for("index_inj"))
 
-    qr_data = f"{get_base_url()}/injection/asset/{asset['id']}"
-    img = qrcode.make(qr_data)
-    buf = io.BytesIO()
-    img.save(buf, format="PNG")
-    qr_code_base64 = base64.b64encode(buf.getvalue()).decode("utf-8")
+  qr_data = f"{get_base_url()}/injection/asset/{asset['id']}"
+  img = qrcode.make(qr_data)
+  buf = io.BytesIO()
+  img.save(buf, format="PNG")
+  qr_code_base64 = base64.b64encode(buf.getvalue()).decode("utf-8")
 
-    current_update_date = get_audit_update_date()
+  current_update_date = get_audit_update_date()
 
-    return render_template(
-        "inj_asset_detail.html",
-        asset=asset,
-        qr_code=qr_code_base64,
-        current_update_date=current_update_date,
-    )
+  return render_template(
+      "inj_asset_detail.html",
+      asset=asset,
+      qr_code=qr_code_base64,
+      current_update_date=current_update_date,
+  )
 
 
 @app.route("/injection/labels/batch")
 @login_required
+@role_required("INJ", "Admin")
 def inj_labels_batch():
-    category = request.args.get("category", "").strip()
-    search = request.args.get("search", "").strip()
+  category = request.args.get("category", "").strip()
+  search = request.args.get("search", "").strip()
 
-    conn = get_db_connection()
-    categories = conn.execute("""
+  conn = get_db_connection()
+  categories = conn.execute("""
         SELECT DISTINCT TRIM(category) as category 
         FROM assets_injection 
         WHERE category IS NOT NULL AND TRIM(category) != '' 
         ORDER BY TRIM(category) ASC
     """).fetchall()
 
-    query = "SELECT * FROM assets_injection WHERE 1=1"
-    params = []
+  query = "SELECT * FROM assets_injection WHERE 1=1"
+  params = []
 
-    if category:
-        query += " AND LOWER(TRIM(category)) = LOWER(TRIM(?))"
-        params.append(category)
+  if category:
+    query += " AND LOWER(TRIM(category)) = LOWER(TRIM(?))"
+    params.append(category)
 
-    if search:
-        query += " AND (LOWER(name) LIKE LOWER(?) OR LOWER(asset_tag) LIKE LOWER(?) OR LOWER(model_spec) LIKE LOWER(?) OR LOWER(location) LIKE LOWER(?))"
-        params.extend([f"%{search}%", f"%{search}%", f"%{search}%", f"%{search}%"])
-
-    query += " ORDER BY id ASC"
-    raw_assets = conn.execute(query, params).fetchall()
-    conn.close()
-
-    assets = []
-    for row in raw_assets:
-        item = dict(row)
-        qr_data = f"{get_base_url()}/injection/asset/{item['id']}"
-        img = qrcode.make(qr_data)
-        buf = io.BytesIO()
-        img.save(buf, format="PNG")
-        item["qr_code"] = base64.b64encode(buf.getvalue()).decode("utf-8")
-        assets.append(item)
-
-    current_update_date = get_audit_update_date()
-
-    return render_template(
-        "inj_label_batch.html",
-        assets=assets,
-        categories=categories,
-        selected_category=category,
-        search_query=search,
-        current_update_date=current_update_date,
+  if search:
+    query += (
+        " AND (LOWER(name) LIKE LOWER(?) OR LOWER(asset_tag) LIKE LOWER(?) OR"
+        " LOWER(model_spec) LIKE LOWER(?) OR LOWER(location) LIKE LOWER(?))"
     )
+    params.extend([f"%{search}%", f"%{search}%", f"%{search}%", f"%{search}%"])
+
+  query += " ORDER BY id ASC"
+  raw_assets = conn.execute(query, params).fetchall()
+  conn.close()
+
+  assets = []
+  for row in raw_assets:
+    base_item = dict(row)
+    qty = max(1, int(base_item.get("unit_qty") or 1))
+    qr_data = f"{get_base_url()}/injection/asset/{base_item['id']}"
+    img = qrcode.make(qr_data)
+    buf = io.BytesIO()
+    img.save(buf, format="PNG")
+    qr_b64 = base64.b64encode(buf.getvalue()).decode("utf-8")
+
+    # Jika unit_qty > 1, otomatis cetak stiker sejumlah Qty dengan penanda Unit 1/N .. N/N
+    for u in range(1, qty + 1):
+      item = dict(base_item)
+      item["qr_code"] = qr_b64
+      item["unit_seq"] = f"Unit {u}/{qty}" if qty > 1 else "Unit 1/1"
+      assets.append(item)
+
+  current_update_date = get_audit_update_date()
+
+  return render_template(
+      "inj_label_batch.html",
+      assets=assets,
+      categories=categories,
+      selected_category=category,
+      search_query=search,
+      current_update_date=current_update_date,
+  )
+
+# =========================================================================
+# MODUL AUDITOR & STOCK OPNAME QR (LINTAS 6 DEPARTEMEN)
+# =========================================================================
+
+DOMAIN_TABLE_MAP = {
+    "IT": {
+        "table": "assets",
+        "detail_endpoint": "asset_detail",
+        "used_status": "In Use",
+        "avail_status": "Available",
+        "disp_status": "Damaged",
+    },
+    "GA": {
+        "table": "assets_ga",
+        "detail_endpoint": "asset_detail_ga",
+        "used_status": "In Use",
+        "avail_status": "Available",
+        "disp_status": "Damaged",
+    },
+    "DMS": {
+        "table": "assets_dms",
+        "detail_endpoint": "asset_detail_dms",
+        "used_status": "OK",
+        "avail_status": "OFF",
+        "disp_status": "NG",
+    },
+    "WH": {
+        "table": "assets_wh",
+        "detail_endpoint": "asset_detail_wh",
+        "used_status": "OK",
+        "avail_status": "OFF",
+        "disp_status": "NG",
+    },
+    "QC": {
+        "table": "assets_qc",
+        "detail_endpoint": "asset_detail_qc",
+        "used_status": "OK",
+        "avail_status": "OFF",
+        "disp_status": "NG",
+    },
+    "INJ": {
+        "table": "assets_injection",
+        "detail_endpoint": "asset_detail_inj",
+        "used_status": "OK",
+        "avail_status": "OFF",
+        "disp_status": "NG",
+    },
+}
+
+
+@app.route("/audit/submit", methods=["POST"])
+@login_required
+@role_required("Auditor", "Admin")
+def submit_quick_audit():
+  domain = request.form.get("domain", "").strip().upper()
+  asset_id = request.form.get("asset_id", type=int)
+  audit_result = request.form.get(
+      "audit_result", ""
+  ).strip()  # Used / Available / Disposal
+  location_checked = request.form.get("location_checked", "").strip()
+  notes = request.form.get("notes", "").strip()
+  sync_status = request.form.get("sync_status") == "1"
+
+  if domain not in DOMAIN_TABLE_MAP or not asset_id:
+    flash("Data aset audit tidak valid!", "danger")
+    return redirect(url_for("audit_dashboard"))
+
+  if audit_result not in ["Used", "Available", "Disposal"]:
+    flash(
+        "Pilih hasil audit (Used, Available, atau Disposal) terlebih dahulu!",
+        "warning",
+    )
+    return redirect(
+        url_for(DOMAIN_TABLE_MAP[domain]["detail_endpoint"], id=asset_id)
+    )
+
+  cfg = DOMAIN_TABLE_MAP[domain]
+  table_name = cfg["table"]
+  audit_period = get_audit_update_date()
+
+  conn = get_db_connection()
+  asset = conn.execute(
+      f"SELECT * FROM {table_name} WHERE id = ?", (asset_id,)
+  ).fetchone()
+
+  if not asset:
+    conn.close()
+    flash("Aset tidak ditemukan di database!", "danger")
+    return redirect(url_for("audit_dashboard"))
+
+  # Cek apakah sudah pernah diaudit pada periode yang sama -> update jika sudah, insert jika baru
+  existing = conn.execute(
+      """
+        SELECT id FROM audit_logs 
+        WHERE audit_period = ? AND domain = ? AND asset_id = ?
+        """,
+      (audit_period, domain, asset_id),
+  ).fetchone()
+
+  now_str = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+  loc_final = location_checked or (asset["location"] or "-")
+
+  if existing:
+    conn.execute(
+        """
+            UPDATE audit_logs
+            SET audit_result = ?, location_checked = ?, notes = ?, auditor_name = ?, audited_at = ?
+            WHERE id = ?
+            """,
+        (
+            audit_result,
+            loc_final,
+            notes,
+            current_user.username,
+            now_str,
+            existing["id"],
+        ),
+    )
+  else:
+    conn.execute(
+        """
+            INSERT INTO audit_logs (audit_period, domain, asset_id, asset_tag, asset_name, audit_result, location_checked, notes, auditor_name, audited_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            """,
+        (
+            audit_period,
+            domain,
+            asset_id,
+            asset["asset_tag"],
+            asset["name"],
+            audit_result,
+            loc_final,
+            notes,
+            current_user.username,
+            now_str,
+        ),
+    )
+
+  # Sinkronkan status fisik ke tabel master aset departemen jika dicentang
+  if sync_status:
+    if audit_result == "Used":
+      new_db_status = cfg["used_status"]
+    elif audit_result == "Available":
+      new_db_status = cfg["avail_status"]
+    else:
+      new_db_status = cfg["disp_status"]
+
+    audit_tag_note = (
+        f"[Audit {audit_period}: {audit_result} oleh {current_user.username}]"
+    )
+    if notes:
+      audit_tag_note += f" {notes}"
+
+    if location_checked:
+      conn.execute(
+          f"UPDATE {table_name} SET status = ?, location = ?, notes = ? WHERE"
+          " id = ?",
+          (new_db_status, location_checked, audit_tag_note, asset_id),
+      )
+    else:
+      conn.execute(
+          f"UPDATE {table_name} SET status = ?, notes = ? WHERE id = ?",
+          (new_db_status, audit_tag_note, asset_id),
+      )
+
+    if domain == "IT":
+      conn.execute(
+          """
+                INSERT INTO asset_logs (asset_id, action, notes)
+                VALUES (?, ?, ?)
+                """,
+          (
+              asset_id,
+              f"Audit ({audit_result})",
+              f"Stock Opname oleh {current_user.username}: {notes or audit_result}",
+          ),
+      )
+    elif domain == "GA":
+      conn.execute(
+          """
+                INSERT INTO asset_logs_ga (asset_ga_id, action, notes)
+                VALUES (?, ?, ?)
+                """,
+          (
+              asset_id,
+              f"Audit ({audit_result})",
+              f"Stock Opname oleh {current_user.username}: {notes or audit_result}",
+          ),
+      )
+
+  conn.commit()
+  conn.close()
+
+  flash(
+      f"✅ Hasil Audit [{asset['asset_tag']}] disimpan sebagai '{audit_result}'!",
+      "success",
+  )
+  return redirect(url_for(cfg["detail_endpoint"], id=asset_id))
+
+
+@app.route("/audit")
+@login_required
+@role_required("Auditor", "IT", "Admin")
+def audit_dashboard():
+  selected_period = request.args.get("period", get_audit_update_date()).strip()
+  domain_filter = request.args.get("domain", "").strip().upper()
+  result_filter = request.args.get("result", "").strip()
+  search = request.args.get("search", "").strip()
+
+  conn = get_db_connection()
+
+  # Daftar periode audit yang tersedia
+  periods_rows = conn.execute(
+      "SELECT DISTINCT audit_period FROM audit_logs ORDER BY audit_period DESC"
+  ).fetchall()
+  periods = [r["audit_period"] for r in periods_rows]
+  default_period = get_audit_update_date()
+  if default_period not in periods:
+    periods.insert(0, default_period)
+
+  # Hitung progres audit per departemen
+  dept_progress = []
+  total_master_all = 0
+  total_scanned_all = 0
+
+  dept_labels_map = {
+      "IT": "Asset IT",
+      "GA": "General Asset (GA)",
+      "DMS": "Asset DMS",
+      "WH": "Warehouse (W/H)",
+      "QC": "Quality Control (QC)",
+      "INJ": "Injection (INJ)",
+  }
+
+  for dom, cfg in DOMAIN_TABLE_MAP.items():
+    tot_master = conn.execute(
+        f"SELECT COUNT(*) FROM {cfg['table']}"
+    ).fetchone()[0]
+    tot_scanned = conn.execute(
+        "SELECT COUNT(*) FROM audit_logs WHERE audit_period = ? AND domain = ?",
+        (selected_period, dom),
+    ).fetchone()[0]
+    pct = round((tot_scanned / tot_master * 100), 1) if tot_master > 0 else 0
+    total_master_all += tot_master
+    total_scanned_all += tot_scanned
+    dept_progress.append({
+        "domain": dom,
+        "label": dept_labels_map[dom],
+        "master": tot_master,
+        "scanned": tot_scanned,
+        "remaining": max(tot_master - tot_scanned, 0),
+        "pct": pct,
+    })
+
+  overall_pct = (
+      round((total_scanned_all / total_master_all * 100), 1)
+      if total_master_all > 0
+      else 0
+  )
+
+  # Statistik hasil audit pada periode terpilih
+  stat_row = conn.execute(
+      """
+        SELECT 
+            COUNT(*) as total,
+            SUM(CASE WHEN audit_result = 'Used' THEN 1 ELSE 0 END) as used_cnt,
+            SUM(CASE WHEN audit_result = 'Available' THEN 1 ELSE 0 END) as avail_cnt,
+            SUM(CASE WHEN audit_result = 'Disposal' THEN 1 ELSE 0 END) as disp_cnt
+        FROM audit_logs
+        WHERE audit_period = ?
+        """,
+      (selected_period,),
+  ).fetchone()
+
+  # Query daftar hasil scan audit
+  query = "SELECT * FROM audit_logs WHERE audit_period = ?"
+  params = [selected_period]
+
+  if domain_filter:
+    query += " AND domain = ?"
+    params.append(domain_filter)
+  if result_filter and result_filter != "UNSCANNED":
+    query += " AND audit_result = ?"
+    params.append(result_filter)
+  if search:
+    query += (
+        " AND (LOWER(asset_tag) LIKE LOWER(?) OR LOWER(asset_name) LIKE"
+        " LOWER(?) OR LOWER(location_checked) LIKE LOWER(?))"
+    )
+    params.extend([f"%{search}%"] * 3)
+
+  query += " ORDER BY audited_at DESC"
+  audit_records = conn.execute(query, params).fetchall()
+
+  # Daftar aset yang BELUM ter-scan (Unverified / Missing)
+  unscanned_assets = []
+  target_domains = [domain_filter] if domain_filter else list(DOMAIN_TABLE_MAP.keys())
+  for dom in target_domains:
+    cfg = DOMAIN_TABLE_MAP[dom]
+    rows = conn.execute(
+        f"""
+            SELECT m.id, m.asset_tag, m.name, COALESCE(m.location, '-') as location, m.status
+            FROM {cfg['table']} m
+            WHERE m.id NOT IN (
+                SELECT asset_id FROM audit_logs WHERE audit_period = ? AND domain = ?
+            )
+            ORDER BY m.asset_tag ASC
+            """,
+        (selected_period, dom),
+    ).fetchall()
+    for r in rows:
+      if search:
+        s_low = search.lower()
+        if (
+            s_low not in (r["asset_tag"] or "").lower()
+            and s_low not in (r["name"] or "").lower()
+            and s_low not in (r["location"] or "").lower()
+        ):
+          continue
+      unscanned_assets.append({
+          "id": r["id"],
+          "domain": dom,
+          "asset_tag": r["asset_tag"],
+          "name": r["name"],
+          "location": r["location"],
+          "status": r["status"],
+          "scan_url": url_for(cfg["detail_endpoint"], id=r["id"]),
+      })
+
+  conn.close()
+
+  return render_template(
+      "audit_dashboard.html",
+      selected_period=selected_period,
+      periods=periods,
+      dept_progress=dept_progress,
+      total_master_all=total_master_all,
+      total_scanned_all=total_scanned_all,
+      overall_pct=overall_pct,
+      used_cnt=stat_row["used_cnt"] or 0,
+      avail_cnt=stat_row["avail_cnt"] or 0,
+      disp_cnt=stat_row["disp_cnt"] or 0,
+      audit_records=audit_records,
+      unscanned_assets=unscanned_assets,
+      domain_filter=domain_filter,
+      result_filter=result_filter,
+      search=search,
+  )
+
+
+@app.route("/audit/export/excel")
+@login_required
+@role_required("Auditor", "IT", "Admin")
+def export_audit_excel():
+  selected_period = request.args.get("period", get_audit_update_date()).strip()
+  conn = get_db_connection()
+
+  df_scanned = pd.read_sql_query(
+      """
+        SELECT 
+            audit_period AS 'Periode Audit',
+            domain AS 'Departemen',
+            asset_tag AS 'No / Tag Aset',
+            asset_name AS 'Nama Barang',
+            audit_result AS 'Hasil Audit Fisik',
+            location_checked AS 'Lokasi Aktual',
+            COALESCE(notes, '-') AS 'Catatan Temuan',
+            auditor_name AS 'Nama Auditor',
+            audited_at AS 'Waktu Scan'
+        FROM audit_logs
+        WHERE audit_period = ?
+        ORDER BY domain ASC, asset_tag ASC
+        """,
+      conn,
+      params=(selected_period,),
+  )
+
+  # Sheet 2: Aset yang belum ter-scan
+  unscanned_rows = []
+  for dom, cfg in DOMAIN_TABLE_MAP.items():
+    rows = conn.execute(
+        f"""
+            SELECT m.asset_tag, m.name, COALESCE(m.location, '-') as location, m.status
+            FROM {cfg['table']} m
+            WHERE m.id NOT IN (
+                SELECT asset_id FROM audit_logs WHERE audit_period = ? AND domain = ?
+            )
+            ORDER BY m.asset_tag ASC
+            """,
+        (selected_period, dom),
+    ).fetchall()
+    for r in rows:
+      unscanned_rows.append({
+          "Periode Audit": selected_period,
+          "Departemen": dom,
+          "No / Tag Aset": r["asset_tag"],
+          "Nama Barang": r["name"],
+          "Lokasi Terdaftar": r["location"],
+          "Status Database": r["status"],
+          "Keterangan": "BELUM TER-SCAN / PERLU DITELUSURI",
+      })
+
+  df_unscanned = pd.DataFrame(unscanned_rows)
+  conn.close()
+
+  output = io.BytesIO()
+  with pd.ExcelWriter(output, engine="openpyxl") as writer:
+    df_scanned.to_excel(writer, sheet_name="Hasil Audit Ter-Scan", index=False)
+    df_unscanned.to_excel(writer, sheet_name="Belum Ter-Scan", index=False)
+
+    header_fill = PatternFill(
+        start_color="0F172A", end_color="0F172A", fill_type="solid"
+    )
+    header_font = Font(name="Calibri", size=11, bold=True, color="FFFFFF")
+    for sheetname in writer.sheets:
+      ws = writer.sheets[sheetname]
+      ws.auto_filter.ref = ws.dimensions
+      ws.freeze_panes = "A2"
+      for col_num in range(1, ws.max_column + 1):
+        cell = ws.cell(row=1, column=col_num)
+        cell.fill = header_fill
+        cell.font = header_font
+        cell.alignment = Alignment(horizontal="center", vertical="center")
+      for col in ws.columns:
+        max_len = max(len(str(cell.value or "")) for cell in col)
+        ws.column_dimensions[get_column_letter(col[0].column)].width = max(
+            max_len + 4, 14
+        )
+
+  output.seek(0)
+  return send_file(
+      output,
+      mimetype=(
+          "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+      ),
+      as_attachment=True,
+      download_name=f"Laporan_Stock_Opname_Audit_{selected_period}.xlsx",
+  )
+
+@app.route("/audit/reset", methods=["POST"])
+@login_required
+@role_required("Admin")
+def reset_audit_period():
+  selected_period = request.form.get("period", get_audit_update_date()).strip()
+  domain_filter = request.form.get("domain", "").strip().upper()
+
+  conn = get_db_connection()
+  if domain_filter and domain_filter in DOMAIN_TABLE_MAP:
+    deleted = conn.execute(
+        "DELETE FROM audit_logs WHERE audit_period = ? AND domain = ?",
+        (selected_period, domain_filter),
+    ).rowcount
+    msg = (
+        f"🔄 Berhasil me-reset {deleted} data hasil scan divisi"
+        f" {domain_filter} pada periode {selected_period}!"
+    )
+  else:
+    deleted = conn.execute(
+        "DELETE FROM audit_logs WHERE audit_period = ?",
+        (selected_period,),
+    ).rowcount
+    msg = (
+        f"🔄 Berhasil me-reset {deleted} data hasil scan simulasi pada"
+        f" periode {selected_period}!"
+    )
+
+  conn.commit()
+  conn.close()
+  flash(msg, "warning")
+  return redirect(
+      url_for("audit_dashboard", period=selected_period, domain=domain_filter)
+  )
+
+
+@app.route("/audit/delete/<int:log_id>", methods=["POST"])
+@login_required
+@role_required("Admin")
+def delete_audit_record(log_id):
+  selected_period = request.form.get("period", get_audit_update_date()).strip()
+  domain_filter = request.form.get("domain", "").strip().upper()
+
+  conn = get_db_connection()
+  conn.execute("DELETE FROM audit_logs WHERE id = ?", (log_id,))
+  conn.commit()
+  conn.close()
+
+  flash("🗑️ 1 data hasil scan audit berhasil dihapus.", "info")
+  return redirect(
+      url_for("audit_dashboard", period=selected_period, domain=domain_filter)
+  )
+
+@app.context_processor
+def inject_audit_checker():
+
+  def get_asset_audit_info(domain, asset_id):
+    if not current_user.is_authenticated or current_user.role not in [
+        "Auditor",
+        "Admin",
+        "IT",
+    ]:
+      return None
+    conn = get_db_connection()
+    row = conn.execute(
+        """
+            SELECT audit_result, location_checked, notes, auditor_name, audited_at, audit_period
+            FROM audit_logs
+            WHERE audit_period = ? AND domain = ? AND asset_id = ?
+            ORDER BY audited_at DESC LIMIT 1
+            """,
+        (get_audit_update_date(), domain.upper(), asset_id),
+    ).fetchone()
+    conn.close()
+    return row
+
+  return dict(get_asset_audit_info=get_asset_audit_info)
+
+# ==================== PO MULTI-ITEM (FORMAT RESMI PT SWD) ====================
+PO_CATEGORIES = [
+    "Tinta / Toner", "Mouse", "SSD", "Hardisk", "RAM",
+    "Kabel LAN", "Kabel / Charger", "Converter", "Sewa Printer", "Jasa / Servis", "Lainnya"
+]
+
+
+@app.route("/it/po")
+@login_required
+@role_required("IT", "Admin")
+def it_po_list():
+  month_filter = request.args.get("month", "").strip()  # YYYY-MM
+  status_filter = request.args.get("status", "").strip()
+
+  conn = get_db_connection()
+  query = "SELECT * FROM po_headers WHERE 1=1"
+  params = []
+
+  if month_filter:
+    query += " AND strftime('%Y-%m', po_date) = ?"
+    params.append(month_filter)
+  if status_filter:
+    query += " AND status = ?"
+    params.append(status_filter)
+
+  query += " ORDER BY po_date DESC, id DESC"
+  pos = conn.execute(query, params).fetchall()
+
+  total_spend = sum((r["grand_total"] or 0) for r in pos if r["status"] == "Received")
+  total_pending = sum((r["grand_total"] or 0) for r in pos if r["status"] == "Pending")
+
+  # Hitung rekap per tipe item (Consumable vs Jasa / Sewa) dari PO yang sudah diterima
+  type_totals = {"Consumable": 0, "Jasa / Sewa": 0}
+  if pos:
+    po_ids = [r["id"] for r in pos if r["status"] == "Received"]
+    if po_ids:
+      ph = ",".join("?" * len(po_ids))
+      rows_t = conn.execute(
+          f"SELECT item_type, SUM(amount) as total FROM po_items WHERE po_id IN ({ph}) GROUP BY item_type",
+          po_ids,
+      ).fetchall()
+      for rt in rows_t:
+        type_totals[rt["item_type"]] = rt["total"] or 0
+
+  conn.close()
+  return render_template(
+      "it_po_list.html",
+      pos=pos,
+      month_filter=month_filter,
+      status_filter=status_filter,
+      total_spend=total_spend,
+      total_pending=total_pending,
+      total_consumable=type_totals.get("Consumable", 0),
+      total_jasa=type_totals.get("Jasa / Sewa", 0),
+      today_str=datetime.now().strftime("%Y-%m-%d"),
+  )
+
+
+ROMAN_MONTHS = {
+    1: "I", 2: "II", 3: "III", 4: "IV", 5: "V", 6: "VI",
+    7: "VII", 8: "VIII", 9: "IX", 10: "X", 11: "XI", 12: "XII"
+}
+
+def generate_po_number(po_date_str=None):
+  """Auto-generate format: SWD-26/XII-001"""
+  if po_date_str:
+    try:
+      dt = datetime.strptime(po_date_str, "%Y-%m-%d")
+    except ValueError:
+      dt = datetime.now()
+  else:
+    dt = datetime.now()
+
+  yy = dt.strftime("%y")           # Contoh: 26
+  roman_m = ROMAN_MONTHS[dt.month] # Contoh: XII
+  prefix = f"SWD-{yy}/{roman_m}-"
+
+  conn = get_db_connection()
+  row = conn.execute(
+      "SELECT po_number FROM po_headers WHERE po_number LIKE ? ORDER BY id DESC LIMIT 1",
+      (f"{prefix}%",),
+  ).fetchone()
+  conn.close()
+
+  if row and row["po_number"]:
+    try:
+      last_num = int(row["po_number"].split("-")[-1])
+      next_num = last_num + 1
+    except ValueError:
+      next_num = 1
+  else:
+    next_num = 1
+
+  return f"{prefix}{next_num:03d}"
+
+
+@app.route("/it/po/new", methods=["GET", "POST"])
+@login_required
+@role_required("IT", "Admin")
+def it_po_new():
+  if request.method == "POST":
+    po_date = request.form.get("po_date", "").strip()
+    po_number = request.form.get("po_number", "").strip()
+    if not po_number:
+      po_number = generate_po_number(po_date)
+
+    doc_no = request.form.get("doc_no", "002/FM/PC-PS/ALL").strip()
+    revisi = request.form.get("revisi", "01/05-Mar09-").strip()
+    supplier_name = request.form.get("supplier_name", "").strip()
+    supplier_attn = request.form.get("supplier_attn", "").strip()
+    supplier_telp = request.form.get("supplier_telp", "").strip()
+    supplier_fax = request.form.get("supplier_fax", "").strip()
+    from_name = request.form.get("from_name", "").strip()
+    cc_name = request.form.get("cc_name", "Mr. KIM").strip()
+    payment_term = request.form.get("payment_term", "").strip()
+    purpose = request.form.get("purpose", "").strip()
+    ppn_rate = float(request.form.get("ppn_rate", 11) or 0)
+
+    descriptions = request.form.getlist("description[]")
+    item_types = request.form.getlist("item_type[]")
+    categories = request.form.getlist("category[]")
+    qtys = request.form.getlist("qty[]")
+    units = request.form.getlist("unit[]")
+    unit_prices = request.form.getlist("unit_price[]")
+    remarks_list = request.form.getlist("remarks[]")
+
+    subtotal = 0.0
+    parsed_items = []
+    for i in range(len(descriptions)):
+      desc = descriptions[i].strip()
+      if not desc:
+        continue
+      qty = int(float(qtys[i] or 1))
+      uprice = float(unit_prices[i] or 0)
+      amount = qty * uprice
+      subtotal += amount
+      parsed_items.append((
+          desc,
+          item_types[i] if i < len(item_types) else "Consumable",
+          categories[i] if i < len(categories) else "Lainnya",
+          qty,
+          units[i].strip() if i < len(units) and units[i].strip() else "Pcs",
+          uprice,
+          amount,
+          remarks_list[i].strip() if i < len(remarks_list) else "",
+      ))
+
+    if not parsed_items:
+      flash("Tambahkan minimal 1 baris barang/jasa!", "warning")
+      return redirect(url_for("it_po_new"))
+
+    ppn_amount = round(subtotal * (ppn_rate / 100.0))
+    grand_total = subtotal + ppn_amount
+
+    conn = get_db_connection()
+    try:
+      cur = conn.execute("""
+          INSERT INTO po_headers (
+              doc_no, revisi, po_number, po_date, supplier_name, supplier_attn,
+              supplier_telp, supplier_fax, from_name, cc_name, payment_term,
+              purpose, ppn_rate, subtotal, ppn_amount, grand_total, status, created_by
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'Pending', ?)
+      """, (
+          doc_no, revisi, po_number, po_date, supplier_name, supplier_attn,
+          supplier_telp, supplier_fax, from_name, cc_name, payment_term,
+          purpose, ppn_rate, subtotal, ppn_amount, grand_total, current_user.username,
+      ))
+      po_id = cur.lastrowid
+
+      for item in parsed_items:
+        conn.execute("""
+            INSERT INTO po_items (
+                po_id, description, item_type, category, qty, unit, unit_price, amount, remarks
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+        """, (po_id, *item))
+
+      conn.commit()
+      flash(f"PO {po_number} berhasil dibuat!", "success")
+      return redirect(url_for("it_po_list"))
+    except sqlite3.IntegrityError:
+      conn.rollback()
+      flash(f"No. PO '{po_number}' sudah terdaftar!", "danger")
+    finally:
+      conn.close()
+
+  today_str = datetime.now().strftime("%Y-%m-%d")
+  auto_po_number = generate_po_number(today_str)
+
+  return render_template(
+      "it_po_form.html",
+      categories=PO_CATEGORIES,
+      today_str=today_str,
+      auto_po_number=auto_po_number,
+      default_from=current_user.username,
+  )
+
+
+
+@app.route("/it/po/receive/<int:po_id>", methods=["POST"])
+@login_required
+@role_required("IT", "Admin")
+def it_po_receive(po_id):
+  received_date = request.form.get("received_date", datetime.now().strftime("%Y-%m-%d")).strip()
+  conn = get_db_connection()
+  po = conn.execute("SELECT * FROM po_headers WHERE id = ?", (po_id,)).fetchone()
+
+  if po and po["status"] != "Received":
+    items = conn.execute("SELECT * FROM po_items WHERE po_id = ?", (po_id,)).fetchall()
+    added_stock = 0
+
+    for it in items:
+      # Hanya item bertipe 'Consumable' yang otomatis masuk ke stok fisik gudang IT
+      if it["item_type"] == "Consumable":
+        clean_name = it["description"].splitlines()[0].strip()
+        existing = conn.execute(
+            "SELECT id FROM it_consumables WHERE LOWER(TRIM(item_name)) = LOWER(TRIM(?)) AND category = ?",
+            (clean_name, it["category"]),
+        ).fetchone()
+
+        if existing:
+          consumable_id = existing["id"]
+          conn.execute(
+              "UPDATE it_consumables SET current_stock = current_stock + ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?",
+              (it["qty"], consumable_id),
+          )
+        else:
+          cur = conn.execute(
+              "INSERT INTO it_consumables (item_name, category, unit, current_stock) VALUES (?, ?, ?, ?)",
+              (clean_name, it["category"], it["unit"], it["qty"]),
+          )
+          consumable_id = cur.lastrowid
+
+        conn.execute("""
+            INSERT INTO it_consumable_logs (consumable_id, log_type, qty, user_or_dept, log_date, notes)
+            VALUES (?, 'IN', ?, ?, ?, ?)
+        """, (consumable_id, it["qty"], po["supplier_name"], received_date, f"Terima PO: {po['po_number']}"))
+
+        conn.execute("UPDATE po_items SET consumable_id = ? WHERE id = ?", (consumable_id, it["id"]))
+        added_stock += 1
+
+    conn.execute(
+        "UPDATE po_headers SET status = 'Received', received_date = ? WHERE id = ?",
+        (received_date, po_id),
+    )
+    conn.commit()
+    flash(
+        f"PO {po['po_number']} diterima! {added_stock} item Consumable otomatis masuk ke Stok Gudang IT (Jasa/Sewa tidak masuk stok).",
+        "success",
+    )
+
+  conn.close()
+  return redirect(url_for("it_po_list"))
+
+
+@app.route("/it/po/print/<int:po_id>")
+@login_required
+@role_required("IT", "Admin", "User")
+def it_po_print(po_id):
+  conn = get_db_connection()
+  po = conn.execute("SELECT * FROM po_headers WHERE id = ?", (po_id,)).fetchone()
+  if not po:
+    conn.close()
+    flash("PO tidak ditemukan!", "danger")
+    return redirect(url_for("it_po_list"))
+  items = conn.execute("SELECT * FROM po_items WHERE po_id = ? ORDER BY id ASC", (po_id,)).fetchall()
+  conn.close()
+  return render_template("it_po_print.html", po=po, items=items)
+
+
+@app.route("/it/po/delete/<int:po_id>", methods=["POST"])
+@login_required
+@role_required("IT", "Admin")
+def it_po_delete(po_id):
+  conn = get_db_connection()
+  conn.execute("DELETE FROM po_items WHERE po_id = ?", (po_id,))
+  conn.execute("DELETE FROM po_headers WHERE id = ?", (po_id,))
+  conn.commit()
+  conn.close()
+  flash("PO berhasil dihapus.", "info")
+  return redirect(url_for("it_po_list"))
+
+@app.route("/it/consumables")
+@login_required
+@role_required("IT", "Admin", "User")
+def it_consumables_list():
+  conn = get_db_connection()
+  items = conn.execute(
+      "SELECT * FROM it_consumables ORDER BY category ASC, item_name ASC"
+  ).fetchall()
+  logs = conn.execute("""
+        SELECT l.*, c.item_name, c.unit
+        FROM it_consumable_logs l
+        JOIN it_consumables c ON l.consumable_id = c.id
+        ORDER BY l.log_date DESC, l.id DESC
+        LIMIT 50
+    """).fetchall()
+  conn.close()
+  return render_template(
+      "it_consumables.html",
+      items=items,
+      logs=logs,
+      categories=PO_CATEGORIES,
+  )
+
+
+@app.route("/it/consumables/out", methods=["POST"])
+@login_required
+@role_required("IT", "Admin")
+def it_consumables_out():
+  consumable_id = int(request.form.get("consumable_id"))
+  qty = int(request.form.get("qty", 1) or 1)
+  user_or_dept = request.form.get("user_or_dept", "").strip()
+  log_date = request.form.get("log_date", "").strip()
+  notes = request.form.get("notes", "").strip()
+
+  conn = get_db_connection()
+  item = conn.execute(
+      "SELECT * FROM it_consumables WHERE id = ?", (consumable_id,)
+  ).fetchone()
+  if item:
+    if item["current_stock"] < qty:
+      flash(
+          f'Stok {item["item_name"]} tidak cukup! Sisa stok:'
+          f' {item["current_stock"]}.',
+          "danger",
+      )
+    else:
+      conn.execute(
+          "UPDATE it_consumables SET current_stock = current_stock - ?,"
+          " updated_at = CURRENT_TIMESTAMP WHERE id = ?",
+          (qty, consumable_id),
+      )
+      conn.execute(
+          """
+                INSERT INTO it_consumable_logs (consumable_id, log_type, qty, user_or_dept, log_date, notes)
+                VALUES (?, 'OUT', ?, ?, ?, ?)
+            """,
+          (consumable_id, qty, user_or_dept, log_date, notes),
+      )
+      conn.commit()
+      flash(
+          f'Stok keluar {qty} {item["unit"]} {item["item_name"]} berhasil'
+          " dicatat.",
+          "success",
+      )
+  conn.close()
+  return redirect(url_for("it_consumables_list"))
+
 
 
 init_db()

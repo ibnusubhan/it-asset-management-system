@@ -357,15 +357,22 @@
                                 <div class="label-sticker-qr">
                                     <img src="data:image/png;base64,{{ qr_code }}" alt="QR Code">
                                     <div style="font-size: 9px; font-weight: bold; margin-top: 2px;">{{ asset.asset_tag }}</div>
+                                    </div>
                                 </div>
                             </div>
                         </div>
+
                     </div>
 
                 </div>
             </div>
         </div>
     </div>
+
+    <!-- PANEL QUICK AUDIT (MUNCUL OTOMATIS UNTUK ROLE AUDITOR & ADMIN) -->
+    {% set audit_domain = 'IT' %}
+    {% include '_quick_audit.html' %}
+
 </div>
 
 <!-- MODAL PERBESAR FOTO PERANGKAT -->

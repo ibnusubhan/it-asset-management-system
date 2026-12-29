@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <title>PO {{ po.po_number }}</title>
+    <style>
+        @page { size: A4 portrait; margin: 12mm; }
+        body { font-family: Arial, Helvetica, sans-serif; font-size: 11px; color: #000; margin: 0; padding: 12px; }
+        .no-print { text-align: right; margin-bottom: 12px; }
+        .no-print button {
+            padding: 8px 16px;
+            font-weight: bold;
+            cursor: pointer;
+            background-color: #d90429;
+            color: #fff;
+            border: none;
+            border-radius: 4px;
+            font-size: 11px;
+        }
+        .no-print button:hover { background-color: #b8001f; }
+        @media print { .no-print { display: none; } body { padding: 0; } }
+
+        table { width: 100%; border-collapse: collapse; }
+        .header-box td { vertical-align: top; }
+
+        .company-name { font-size: 13px; font-weight: bold; margin-top: 4px; }
+        .company-address { font-size: 9px; line-height: 1.35; }
+
+        .doc-meta td { border: 1px solid #000; padding: 2px 6px; font-size: 9.5px; }
+
+        .po-title {
+            font-size: 16px;
+            font-weight: bold;
+            text-align: center;
+            margin: 12px 0 8px 0;
+            letter-spacing: 0.5px;
+        }
+
+        .npwp-row { font-size: 9.5px; margin-bottom: 6px; }
+
+        .info-box {
+            border: 2px solid #000;
+            padding: 6px 8px;
+            margin-bottom: 10px;
+        }
+        .info-box td { font-size: 10.5px; padding: 1px 0; vertical-align: top; }
+
+        .sub-header {
+            font-size: 9.5px;
+            margin-bottom: 6px;
+        }
+        .currency-line {
+            text-align: center;
+            font-weight: bold;
+            font-size: 10.5px;
+            margin: 4px 0 6px 0;
+        }
+
+        .items-table th, .items-table td { border: 1px solid #000; padding: 4px 6px; vertical-align: top; }
+        .items-table { border: 2px solid #000; }
+        .items-table th { text-align: center; font-weight: bold; font-size: 10px; border-bottom: 2px solid #000; }
+        .items-table tbody tr td { border-top: none; border-bottom: none; }
+        .items-table tbody tr:last-child td { padding-bottom: 10px; }
+        .items-table tfoot td { border-top: 1px solid #000; font-weight: bold; }
+        .text-right { text-align: right; }
+        .text-center { text-align: center; }
+
+        .footer-grid { margin-top: 10px; }
+        .footer-box { border: 1.5px solid #000; padding: 5px 8px; min-height: 44px; font-size: 10px; }
+
+        .sign-table { width: 78%; margin-top: 14px; border: 2px solid #000; }
+        .sign-table td { border: 1px solid #000; text-align: center; width: 20%; font-size: 9.5px; }
+        .sign-header td { font-weight: bold; padding: 4px 0; border-bottom: 1px solid #000; }
+        .sign-space { height: 55px; }
+        .sign-name td { font-weight: bold; padding: 2px 0; height: 16px; }
+    </style>
+</head>
+<body>
+    <div class="no-print">
+        <button onclick="window.print()">🖨️ Cetak / Simpan PDF Purchase Order</button>
+    </div>
+
+    <!-- KOP SURAT -->
+    <table class="header-box">
+        <tr>
+            <td style="width: 63%;">
+                <!-- Logo PT. Sangwan Dinasindo (pastikan Picture1.png ada di folder static/) -->
+                <div style="margin-bottom: 2px;">
+                    <img src="{{ url_for('static', filename='Picture1.png') }}" style="height: 34px; width: auto;" alt="Logo PT. Sangwan Dinasindo">
+                </div>
+                <div class="company-name">PT. SANGWAN DINASINDO</div>
+                <div class="company-address">
+                    ELECTRONICS INJECTION<br>
+                    KAWASAN INDUSTRI JABABEKA I<br>
+                    KAV. TOB C-15 M,N. CIKARANG-BEKASI (17550)<br>
+                    PHONE NO. : 021-8983 0510<br>
+                    FAX. NO. &nbsp;&nbsp;&nbsp;: 021-893 7291
+                </div>
+            </td>
+            <td style="width: 37%; padding-top: 22px;">
+                <table class="doc-meta">
+                    <tr><td style="width: 38%;">No. Dok.</td><td>{{ po.doc_no }}</td></tr>
+                    <tr><td>Revisi</td><td>{{ po.revisi }}</td></tr>
+                </table>
+            </td>
+        </tr>
+    </table>
+
+    <div class="po-title">PURCHASE ORDER</div>
+
+    <div class="npwp-row">
+        <strong>N.P.W.P</strong> &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;: &nbsp;&nbsp;&nbsp; 01.882.729.5-052.000
+    </div>
+
+    <!-- KOTAK BESAR SUPPLIER & PO -->
+    <div class="info-box">
+        <table>
+            <tr>
+                <td style="width: 50%; vertical-align: top;">
+                    <table>
+                        <tr><td style="width: 82px;">SUPPLIER</td><td style="width: 12px;">:</td><td><strong>{{ po.supplier_name }}</strong></td></tr>
+                        <tr><td>TELP</td><td>:</td><td>{{ po.supplier_telp or '' }}</td></tr>
+                        <tr><td>FAX</td><td>:</td><td>{{ po.supplier_fax or '' }}</td></tr>
+                        <tr><td>ATTN</td><td>:</td><td>{{ po.supplier_attn or '' }}</td></tr>
+                    </table>
+                </td>
+                <td style="width: 50%; vertical-align: top;">
+                    <table>
+                        <tr><td style="width: 82px;">PO NO</td><td style="width: 12px;">:</td><td><strong>{{ po.po_number }}</strong></td></tr>
+                        <tr><td>DATE</td><td>:</td><td>{{ po.po_date }}</td></tr>
+                        <tr><td>FROM</td><td>:</td><td>{{ po.from_name or '' }}</td></tr>
+                        <tr><td>CC</td><td>:</td><td>{{ po.cc_name or '' }}</td></tr>
+                    </table>
+                </td>
+            </tr>
+        </table>
+    </div>
+
+    <div class="sub-header">PLEASE, SEND THE GOODS AS FOLLOWING DETAILS :</div>
+    <div class="currency-line">CURRENCY : {{ po.currency }}</div>
+
+    <!-- TABEL ITEM -->
+    <table class="items-table">
+        <thead>
+            <tr>
+                <th style="width: 5%;">NO</th>
+                <th style="width: 34%;">DESCRIPTION</th>
+                <th style="width: 8%;">QUANTITY</th>
+                <th style="width: 7%;">UNIT</th>
+                <th style="width: 13%;">U/PRICE</th>
+                <th style="width: 13%;">AMOUNT</th>
+                <th style="width: 20%;">REMARKS</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for item in items %}
+            <tr>
+                <td class="text-center"><strong>{{ loop.index }}</strong></td>
+                <td style="white-space: pre-line;">► {{ item.description }}</td>
+                <td class="text-center"><strong>{{ item.qty }}</strong></td>
+                <td class="text-center"><strong>{{ item.unit }}</strong></td>
+                <td class="text-right"><strong>Rp &nbsp;&nbsp;{{ "{:,.0f}".format(item.unit_price or 0) }}</strong></td>
+                <td class="text-right"><strong>Rp &nbsp;&nbsp;{{ "{:,.0f}".format(item.amount or 0) }}</strong></td>
+                <td class="text-center" style="white-space: pre-line; font-size: 9.5px;">{{ item.remarks or '' }}</td>
+            </tr>
+            {% endfor %}
+            <!-- Baris kosong biar tinggi tabel proporsional seperti form resmi -->
+            {% if items|length < 6 %}
+            <tr>
+                <td height="{{ (6 - items|length) * 28 }}"></td>
+                <td></td><td></td><td></td><td></td><td></td><td></td>
+            </tr>
+            {% endif %}
+        </tbody>
+        <tfoot>
+            <tr>
+                <td colspan="5">Total</td>
+                <td class="text-right">Rp &nbsp;&nbsp;{{ "{:,.0f}".format(po.subtotal or 0) }}</td>
+                <td></td>
+            </tr>
+            <tr>
+                <td colspan="5">PPN {{ po.ppn_rate|int }}%</td>
+                <td class="text-right">Rp &nbsp;&nbsp;{{ "{:,.0f}".format(po.ppn_amount or 0) }}</td>
+                <td></td>
+            </tr>
+            <tr>
+                <td colspan="5">Grand Total</td>
+                <td class="text-right">Rp &nbsp;&nbsp;{{ "{:,.0f}".format(po.grand_total or 0) }}</td>
+                <td></td>
+            </tr>
+        </tfoot>
+    </table>
+
+    <!-- PAYMENT TERM & PURPOSE -->
+    <table class="footer-grid">
+        <tr>
+            <td style="width: 48%; vertical-align: top; padding-right: 14px;">
+                <div style="font-size: 9.5px; font-weight: bold; margin-bottom: 6px;">
+                    PLEASE, PUT PURCHASING ORDER NUMBER IN YOUR<br>INVOICE AND DELIVERY ORDER
+                </div>
+                <div class="footer-box">
+                    <strong>PAYMENT TERM :</strong><br>
+                    {{ po.payment_term or '' }}
+                </div>
+            </td>
+            <td style="width: 52%; vertical-align: top;">
+                <div class="footer-box" style="min-height: 70px;">
+                    <strong>PURPOSE :</strong><br>
+                    {{ po.purpose or '' }}
+                </div>
+            </td>
+        </tr>
+    </table>
+
+    <!-- 5 KOLOM TANDA TANGAN -->
+    <table class="sign-table">
+        <tr class="sign-header">
+            <td>Prepared</td>
+            <td>Checked</td>
+            <td>Checked</td>
+            <td>Confirmed</td>
+            <td>Acknowledge</td>
+        </tr>
+        <tr>
+            <td class="sign-space"></td>
+            <td class="sign-space"></td>
+            <td class="sign-space"></td>
+            <td class="sign-space"></td>
+            <td class="sign-space"></td>
+        </tr>
+        <tr class="sign-name">
+            <td>{{ po.from_name or '&nbsp;' }}</td>
+            <td>&nbsp;</td>
+            <td>&nbsp;</td>
+            <td>&nbsp;</td>
+            <td>&nbsp;</td>
+        </tr>
+    </table>
+</body>
+</html>

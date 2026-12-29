@@ -1,219 +1,292 @@
 {% extends 'base.html' %}
 
 {% block content %}
-<link rel="stylesheet" href="https://cdn.datatables.net/1.13.6/css/dataTables.bootstrap5.min.css">
-<style>
-    div.dataTables_wrapper div.dataTables_filter {
-        display: none;
-    }
-    div.dataTables_wrapper div.dataTables_length select {
-        width: auto;
-        display: inline-block;
-    }
-    .page-item.active .page-link {
-        background-color: #0f766e;
-        border-color: #0f766e;
-        color: #fff;
-    }
-    .page-link {
-        color: #0f766e;
-    }
-</style>
-
 <div class="mb-4">
-    <h3 class="fw-bold mb-0">⚙️ Dashboard Asset Injection Molding</h3>
-    <small class="text-muted">Kelola inventaris mesin injection, hoist, robotic, chiller, hopper dryer, conveyor, dan peralatan produksi Injection.</small>
+    <h2 class="fw-bold fs-3 mb-1">⚙️ Dashboard Asset Injection Molding</h2>
+    <p class="text-muted mb-0">Kelola inventaris mesin injection, hoist, robotic, chiller, hopper dryer, conveyor, dan peralatan produksi Injection.</p>
 </div>
 
-<!-- KARTU RINGKASAN STATUS & NILAI ASET -->
+<!-- SUMMARY CARDS -->
 <div class="row g-3 mb-4">
-    <div class="col-6 col-md-4 col-xl">
-        <div class="card border-0 text-white shadow-sm rounded-3 h-100" style="background-color: #0f766e;">
+    <div class="col-md-3">
+        <div class="card border-0 shadow-sm text-white h-100" style="background-color: #0f766e;">
             <div class="card-body">
-                <div class="small fw-bold text-uppercase opacity-75">Total Asset Injection</div>
-                <h2 class="fw-bold mb-0 mt-1">{{ total_inj }}</h2>
+                <div class="small text-uppercase fw-bold opacity-75">Total Asset Injection</div>
+                <div class="display-6 fw-bold mt-1">{{ total_inj }} <span class="fs-6 fw-normal">({{ total_units }} Unit)</span></div>
             </div>
         </div>
     </div>
-    <div class="col-6 col-md-4 col-xl">
-        <div class="card border-0 bg-success text-white shadow-sm rounded-3 h-100">
+    <div class="col-md-3">
+        <div class="card border-0 shadow-sm bg-success text-white h-100">
             <div class="card-body">
-                <div class="small fw-bold text-uppercase opacity-75">Kondisi OK / Pakai</div>
-                <h2 class="fw-bold mb-0 mt-1">{{ ok_count }}</h2>
+                <div class="small text-uppercase fw-bold opacity-75">Kondisi OK / Pakai</div>
+                <div class="display-6 fw-bold mt-1">{{ ok_count }}</div>
             </div>
         </div>
     </div>
-    <div class="col-6 col-md-4 col-xl">
-        <div class="card border-0 bg-warning text-dark shadow-sm rounded-3 h-100">
+    <div class="col-md-2">
+        <div class="card border-0 shadow-sm bg-warning text-dark h-100">
             <div class="card-body">
-                <div class="small fw-bold text-uppercase opacity-75">Repair / OFF</div>
-                <h2 class="fw-bold mb-0 mt-1">{{ repair_count }}</h2>
+                <div class="small text-uppercase fw-bold opacity-75">Repair / OFF</div>
+                <div class="display-6 fw-bold mt-1">{{ repair_count }}</div>
             </div>
         </div>
     </div>
-    <div class="col-6 col-md-6 col-xl">
-        <div class="card border-0 bg-danger text-white shadow-sm rounded-3 h-100">
+    <div class="col-md-2">
+        <div class="card border-0 shadow-sm bg-danger text-white h-100">
             <div class="card-body">
-                <div class="small fw-bold text-uppercase opacity-75">Kondisi NG / Disposal</div>
-                <h2 class="fw-bold mb-0 mt-1">{{ ng_count }}</h2>
+                <div class="small text-uppercase fw-bold opacity-75">Kondisi NG / Disposal</div>
+                <div class="display-6 fw-bold mt-1">{{ ng_count }}</div>
             </div>
         </div>
     </div>
-    <div class="col-12 col-md-6 col-xl-3">
-        <div class="card border-0 bg-dark text-white shadow-sm rounded-3 h-100">
+    <div class="col-md-2">
+        <div class="card border-0 shadow-sm bg-dark text-white h-100">
             <div class="card-body">
-                <div class="small fw-bold text-uppercase opacity-75">Total Nilai Aset Injection</div>
-                <h4 class="fw-bold mb-0 mt-2">Rp {{ "{:,.0f}".format(total_amount or 0).replace(',', '.') }}</h4>
+                <div class="small text-uppercase fw-bold opacity-75">Total Nilai Aset</div>
+                <div class="fs-5 fw-bold mt-2 text-nowrap">Rp {{ "{:,.0f}".format(total_amount).replace(",", ".") }}</div>
             </div>
         </div>
     </div>
 </div>
 
-<!-- TABEL DAFTAR ASSET INJECTION -->
-<div class="card shadow-sm border-0 rounded-3">
-    <div class="card-header bg-white py-3 border-bottom d-flex flex-wrap justify-content-between align-items-center gap-2">
-        <h5 class="mb-0 fw-bold text-dark">Daftar Inventaris Asset Injection</h5>
-
-        <div class="d-flex flex-wrap gap-2 align-items-center">
-            <a href="/injection/labels/batch" class="btn btn-sm fw-bold text-white" style="background-color: #0f766e;">
-                🖨️ Cetak Label Injection (A4)
-            </a>
-
-            {% if current_user.role in ['INJ', 'IT', 'Admin'] %}
-                <form action="/injection/import" method="POST" enctype="multipart/form-data" class="d-flex gap-1 align-items-center">
-                    <input type="file" name="excel_file" accept=".xlsx,.xls" class="form-control form-control-sm" style="max-width: 195px;" required>
-                    <button type="submit" class="btn btn-outline-primary btn-sm fw-bold text-nowrap">📥 Import Excel</button>
+<!-- TABLE & ACTIONS -->
+<div class="card border-0 shadow-sm">
+    <div class="card-body p-4">
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+            <h5 class="fw-bold mb-0">Daftar Inventaris Asset Injection</h5>
+            <div class="d-flex flex-wrap align-items-center gap-2">
+                <a href="/injection/labels/batch" class="btn btn-sm text-white fw-semibold" style="background-color: #0f766e;">🖨️ Cetak Label Injection (A4)</a>
+                {% if current_user.role in ['INJ', 'Admin'] %}
+                <form action="/injection/import" method="POST" enctype="multipart/form-data" class="d-flex align-items-center gap-1">
+                    <input type="file" name="excel_file" accept=".xlsx,.xls" class="form-control form-control-sm" style="max-width: 220px;" required>
+                    <button type="submit" class="btn btn-sm btn-outline-primary fw-semibold">📥 Import Excel</button>
                 </form>
-
-                <a href="/injection/add" class="btn btn-primary btn-sm fw-bold text-nowrap">+ Tambah Asset</a>
-            {% else %}
-                <span class="badge bg-secondary p-2">👁️ Mode Lihat (Read-Only)</span>
-            {% endif %}
+                <a href="/injection/export" class="btn btn-sm btn-outline-success fw-semibold">📤 Ekspor Excel</a>
+                <a href="/injection/add" class="btn btn-sm btn-primary fw-semibold">+ Tambah Asset</a>
+                {% endif %}
+            </div>
         </div>
-    </div>
 
-    <div class="card-body">
-        <!-- FILTER PENCARIAN CUSTOM -->
+        <!-- FILTER BAR -->
         <div class="row g-2 mb-3">
             <div class="col-md-5">
-                <input type="text" id="searchInput" class="form-control form-control-sm" placeholder="🔍 Cari No Asset, Nama Mesin/Alat, Spek, Maker, atau Lokasi...">
+                <input type="text" id="searchInj" class="form-control form-control-sm" placeholder="🔍 Cari No Asset, Nama Mesin/Alat, Serial Number, Maker, atau Lokasi...">
             </div>
-            <div class="col-md-4">
-                <select id="catFilter" class="form-select form-select-sm">
+            <div class="col-md-3">
+                <select id="filterCatInj" class="form-select form-select-sm">
                     <option value="">-- Semua Kategori Injection --</option>
                     {% for c in categories %}
                     <option value="{{ c.category }}">{{ c.category }}</option>
                     {% endfor %}
                 </select>
             </div>
-            <div class="col-md-3">
-                <select id="statusFilter" class="form-select form-select-sm">
-                    <option value="">-- Semua Status --</option>
+            <div class="col-md-2">
+                <select id="filterStatusInj" class="form-select form-select-sm">
+                    <option value="">-- Semua Kondisi --</option>
                     <option value="OK">OK</option>
-                    <option value="Repair">Repair</option>
                     <option value="OFF">OFF</option>
-                    <option value="NG">NG</option>
+                    <option value="REPAIR">Repair</option>
+                    <option value="NG">NG / Disposal</option>
+                </select>
+            </div>
+            <div class="col-md-2">
+                <select id="rowsPerPageInj" class="form-select form-select-sm">
+                    <option value="15" selected>Tampil: 15 baris</option>
+                    <option value="25">Tampil: 25 baris</option>
+                    <option value="50">Tampil: 50 baris</option>
+                    <option value="100">Tampil: 100 baris</option>
+                    <option value="all">Tampil: Semua</option>
                 </select>
             </div>
         </div>
 
         <div class="table-responsive">
-            <table class="table table-hover align-middle small mb-0 w-100" id="injTable">
-                <thead class="table-light">
+            <table class="table table-hover align-middle mb-0" id="injTable" style="font-size: 13px;">
+                <thead class="table-light text-nowrap">
                     <tr>
-                        <th>NO ASSET</th>
+                        <th class="ps-3">NO ASSET</th>
                         <th>NAMA ASSET</th>
-                        <th>KATEGORI</th>
-                        <th>SPEK / SERIAL NO</th>
+                        <th class="text-center">KATEGORI</th>
+                        <th>SERIAL NUMBER / SPEK</th>
                         <th>MAKER</th>
                         <th>LOKASI</th>
+                        <th class="text-center">QTY</th>
                         <th class="text-end">AMOUNT</th>
-                        <th class="text-center">STATUS</th>
-                        <th class="text-center">AKSI</th>
+                        <th class="text-center">KONDISI</th>
+                        <th>STATUS</th>
+                        <th class="text-center pe-3">AKSI</th>
                     </tr>
                 </thead>
                 <tbody>
                     {% for a in assets %}
                     <tr>
-                        <td class="fw-bold text-nowrap" style="color: #0f766e;">{{ a.asset_tag }}</td>
-                        <td class="fw-semibold">{{ a.name }}</td>
-                        <td><span class="badge bg-secondary">{{ a.category }}</span></td>
-                        <td>{{ a.model_spec or '-' }}</td>
-                        <td>{{ a.maker or '-' }}</td>
-                        <td>{{ a.location or '-' }}</td>
-                        <td class="text-end text-nowrap fw-semibold">
-                            {% if a.amount and a.amount > 0 %}
-                                Rp {{ "{:,.0f}".format(a.amount).replace(',', '.') }}
-                            {% else %}
-                                <span class="text-muted">-</span>
-                            {% endif %}
+                        <td class="ps-3 fw-bold text-nowrap" style="color: #0f766e;">{{ a.asset_tag }}</td>
+                        <td class="fw-semibold" style="min-width: 180px;">{{ a.name }}</td>
+                        <td class="text-center text-nowrap">
+                            <span class="badge bg-secondary">{{ a.category or '-' }}</span>
                         </td>
-                        <td class="text-center">
-                            {% if a.status == 'OK' %}
-                                <span class="badge bg-success">OK</span>
-                            {% elif a.status == 'NG' %}
-                                <span class="badge bg-danger">NG</span>
+                        <td style="min-width: 160px;">{{ a.model_spec or '-' }}</td>
+                        <td class="text-nowrap">{{ a.maker or '-' }}</td>
+                        <td class="text-nowrap">{{ a.location or '-' }}</td>
+                        <td class="text-center fw-bold text-nowrap">{{ a.unit_qty or 1 }}</td>
+                        <td class="text-end fw-semibold text-nowrap" style="min-width: 135px;">
+                            {% if a.amount and a.amount > 0 %}
+                            Rp {{ "{:,.0f}".format(a.amount).replace(",", ".") }}
                             {% else %}
-                                <span class="badge bg-warning text-dark">{{ a.status }}</span>
+                            <span class="text-muted">-</span>
                             {% endif %}
                         </td>
                         <td class="text-center text-nowrap">
-                            <a href="/injection/asset/{{ a.id }}" class="btn btn-outline-secondary btn-sm" title="Detail & QR">🔍 QR</a>
-                            {% if current_user.role in ['INJ', 'IT', 'Admin'] %}
-                                <a href="/injection/edit/{{ a.id }}" class="btn btn-warning btn-sm" title="Edit">✏️</a>
-                                <a href="/injection/delete/{{ a.id }}" onclick="return confirm('Hapus asset Injection {{ a.asset_tag }}?')" class="btn btn-danger btn-sm" title="Hapus">🗑️</a>
+                            {% set st = (a.status or 'OK').upper() %}
+                            {% if st in ['OK', '0K'] %}
+                            <span class="badge bg-success">OK</span>
+                            {% elif st in ['NG', 'DISPOSAL'] %}
+                            <span class="badge bg-danger">NG</span>
+                            {% else %}
+                            <span class="badge bg-warning text-dark">{{ a.status }}</span>
                             {% endif %}
+                        </td>
+                        <td class="text-nowrap"><small class="text-muted fw-semibold">{{ a.notes or 'SWD' }}</small></td>
+                        <td class="text-center text-nowrap pe-3">
+                            <div class="btn-group btn-group-sm" role="group">
+                                <a href="{{ url_for('asset_detail_inj', id=a.id) }}" class="btn btn-outline-secondary" title="Detail & QR">🔍 QR</a>
+                                {% if current_user.role in ['INJ', 'Admin'] %}
+                                <a href="{{ url_for('edit_inj', id=a.id) }}" class="btn btn-warning" title="Edit">✏️</a>
+                                <form action="{{ url_for('delete_inj', id=a.id) }}" method="POST" class="d-inline" onsubmit="return confirm('Hapus asset {{ a.asset_tag }}?');">
+                                    <button type="submit" class="btn btn-danger" title="Hapus" style="border-top-left-radius: 0; border-bottom-left-radius: 0;">🗑️</button>
+                                </form>
+                                {% endif %}
+                            </div>
                         </td>
                     </tr>
                     {% endfor %}
                 </tbody>
             </table>
         </div>
+
+        <!-- PAGINATION BAR (PREV / NEXT) -->
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mt-3 pt-3 border-top">
+            <div class="small text-muted fw-semibold" id="pageInfoInj">Menampilkan 0 data</div>
+            <nav aria-label="Navigasi halaman asset injection">
+                <ul class="pagination pagination-sm mb-0" id="paginationInj"></ul>
+            </nav>
+        </div>
     </div>
 </div>
 
-<!-- jQuery & DataTables JS -->
-<script src="https://code.jquery.com/jquery-3.7.0.min.js"></script>
-<script src="https://cdn.datatables.net/1.13.6/js/jquery.dataTables.min.js"></script>
-<script src="https://cdn.datatables.net/1.13.6/js/dataTables.bootstrap5.min.js"></script>
-
 <script>
-$(document).ready(function () {
-    const table = $('#injTable').DataTable({
-        pageLength: 10,
-        lengthMenu: [[10, 25, 50, 100, -1], [10, 25, 50, 100, "Semua"]],
-        order: [],
-        columnDefs: [
-            { orderable: false, targets: [8] }
-        ],
-        language: {
-            lengthMenu: "Tampilkan _MENU_ data",
-            zeroRecords: "Data Asset Injection tidak ditemukan",
-            info: "Menampilkan _START_ - _END_ dari _TOTAL_ asset",
-            infoEmpty: "Belum ada data Asset Injection",
-            infoFiltered: "(disaring dari _MAX_ total asset)",
-            paginate: {
-                first: "Awal",
-                last: "Akhir",
-                next: "Next ›",
-                previous: "‹ Prev"
-            }
+document.addEventListener('DOMContentLoaded', function() {
+    const searchInput = document.getElementById('searchInj');
+    const catSelect = document.getElementById('filterCatInj');
+    const statusSelect = document.getElementById('filterStatusInj');
+    const rowsPerPageSelect = document.getElementById('rowsPerPageInj');
+    const paginationUl = document.getElementById('paginationInj');
+    const pageInfo = document.getElementById('pageInfoInj');
+    const allRows = Array.from(document.querySelectorAll('#injTable tbody tr'));
+
+    let currentPage = 1;
+    let filteredRows = [...allRows];
+
+    function applyFilterAndPaginate(resetPage = true) {
+        if (resetPage) currentPage = 1;
+
+        const q = searchInput.value.toLowerCase();
+        const cat = catSelect.value.toLowerCase();
+        const st = statusSelect.value.toLowerCase();
+
+        filteredRows = allRows.filter(row => {
+            const text = row.innerText.toLowerCase();
+            const rowCat = row.cells[2].innerText.trim().toLowerCase();
+            const rowSt = row.cells[8].innerText.trim().toLowerCase();
+            const matchQ = !q || text.includes(q);
+            const matchCat = !cat || rowCat === cat;
+            const matchSt = !st || rowSt === st;
+            return matchQ && matchCat && matchSt;
+        });
+
+        renderPage();
+    }
+
+    function renderPage() {
+        const total = filteredRows.length;
+        const perPageVal = rowsPerPageSelect.value;
+        const perPage = perPageVal === 'all' ? (total || 1) : parseInt(perPageVal, 10);
+        const totalPages = Math.max(1, Math.ceil(total / perPage));
+
+        if (currentPage > totalPages) currentPage = totalPages;
+
+        const startIdx = (currentPage - 1) * perPage;
+        const endIdx = perPageVal === 'all' ? total : Math.min(startIdx + perPage, total);
+
+        // Sembunyikan semua baris dulu
+        allRows.forEach(row => row.style.display = 'none');
+
+        // Tampilkan baris sesuai halaman aktif
+        for (let i = startIdx; i < endIdx; i++) {
+            filteredRows[i].style.display = '';
         }
-    });
 
-    $('#searchInput').on('keyup', function () {
-        table.search(this.value).draw();
-    });
+        // Update teks informasi jumlah data
+        if (total === 0) {
+            pageInfo.textContent = 'Tidak ada data yang cocok.';
+        } else {
+            pageInfo.textContent = `Menampilkan ${startIdx + 1} – ${endIdx} dari ${total} data`;
+        }
 
-    $('#catFilter').on('change', function () {
-        const val = $.fn.dataTable.util.escapeRegex(this.value);
-        table.column(2).search(val ? '^' + val + '$' : '', true, false).draw();
-    });
+        // Render tombol Prev, Nomor Halaman, dan Next
+        paginationUl.innerHTML = '';
 
-    $('#statusFilter').on('change', function () {
-        const val = $.fn.dataTable.util.escapeRegex(this.value);
-        table.column(7).search(val ? '^' + val + '$' : '', true, false).draw();
-    });
+        // Tombol Prev
+        const prevLi = document.createElement('li');
+        prevLi.className = `page-item ${currentPage === 1 || total === 0 ? 'disabled' : ''}`;
+        prevLi.innerHTML = `<button class="page-link" type="button">« Prev</button>`;
+        prevLi.addEventListener('click', () => {
+            if (currentPage > 1) {
+                currentPage--;
+                renderPage();
+            }
+        });
+        paginationUl.appendChild(prevLi);
+
+        // Nomor halaman (maksimal 5 tombol angka agar tetap ringkas)
+        let startPage = Math.max(1, currentPage - 2);
+        let endPage = Math.min(totalPages, startPage + 4);
+        if (endPage - startPage < 4) {
+            startPage = Math.max(1, endPage - 4);
+        }
+
+        for (let p = startPage; p <= endPage; p++) {
+            const li = document.createElement('li');
+            li.className = `page-item ${p === currentPage ? 'active' : ''}`;
+            li.innerHTML = `<button class="page-link" type="button" ${p === currentPage ? 'style="background-color:#0f766e;border-color:#0f766e;"' : ''}>${p}</button>`;
+            li.addEventListener('click', () => {
+                currentPage = p;
+                renderPage();
+            });
+            paginationUl.appendChild(li);
+        }
+
+        // Tombol Next
+        const nextLi = document.createElement('li');
+        nextLi.className = `page-item ${currentPage === totalPages || total === 0 ? 'disabled' : ''}`;
+        nextLi.innerHTML = `<button class="page-link" type="button">Next »</button>`;
+        nextLi.addEventListener('click', () => {
+            if (currentPage < totalPages) {
+                currentPage++;
+                renderPage();
+            }
+        });
+        paginationUl.appendChild(nextLi);
+    }
+
+    searchInput.addEventListener('input', () => applyFilterAndPaginate(true));
+    catSelect.addEventListener('change', () => applyFilterAndPaginate(true));
+    statusSelect.addEventListener('change', () => applyFilterAndPaginate(true));
+    rowsPerPageSelect.addEventListener('change', () => applyFilterAndPaginate(true));
+
+    // Inisialisasi awal saat halaman dibuka
+    applyFilterAndPaginate(true);
 });
 </script>
 {% endblock %}

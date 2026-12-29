@@ -1,53 +1,6 @@
 {% extends 'base.html' %}
 
 {% block content %}
-<<<<<<< HEAD
-<div class="row">
-    <div class="col-md-4 mb-4">
-        <div class="card shadow-sm">
-            <div class="card-header bg-white fw-bold">Tambah Karyawan</div>
-            <div class="card-body">
-                <form action="/employees" method="POST">
-                    <div class="mb-3">
-                        <label class="form-label">Nama Lengkap *</label>
-                        <input type="text" name="full_name" class="form-control" placeholder="Budi Santoso" required>
-                    </div>
-                    <div class="mb-3">
-                        <label class="form-label">Tanggal Lahir *</label>
-                        <input type="date" name="birth_date" class="form-control" required>
-                        <div class="form-text text-muted">NIP 9 digit akan ter-generate otomatis dari tanggal lahir.</div>
-                    </div>
-                    <div class="mb-3">
-                        <label class="form-label">Departemen / Divisi *</label>
-                        <select name="department" class="form-select" required>
-                            <option value="Manager">Manager</option>
-                            <option value="IT">IT</option>
-                            <option value="HR">HRD</option>
-                            <option value="Finance">Accounting</option>
-                            <option value="Marketing">Marketing</option>
-                            <option value="PPIC">PPIC</option>
-                            <option value="Inovasi">Inovasi</option>
-                            <option value="Produksi">Produksi</option>
-                            <option value="Exim">Exim</option>
-                            <option value="R & D">R & D</option>
-                            <option value="Qc">Qc</option>
-                            <option value="CSKD">CSKD</option>
-                            <option value="XRF">XRF</option>
-                            <option value="DMS">DMS</option>
-                            <option value="Warehouse">Warehouse</option>
-                            <option value="Assembly">Assembly</option>
-                            <option value="Molding">Molding</option>
-                            <option value="Resin">Resin</option>
-                            <option value="FinishGood">FinishGood</option>
-                        </select>
-                    </div>
-                    <div class="mb-3">
-                        <label class="form-label">Email</label>
-                        <input type="email" name="email" class="form-control" placeholder="budi@company.com">
-                    </div>
-                    <button type="submit" class="btn btn-primary w-100">Simpan Karyawan</button>
-                </form>
-=======
 <!-- DataTables Bootstrap 5 CSS -->
 <link rel="stylesheet" href="https://cdn.datatables.net/1.13.6/css/dataTables.bootstrap5.min.css">
 
@@ -95,41 +48,10 @@
             </div>
             <div class="col-12 col-md-2">
                 <button type="button" class="btn btn-sm btn-outline-secondary w-100" id="resetEmpBtn">Reset Filter</button>
->>>>>>> d314253 (Add complete IT Asset Management modules, templates, and static assets)
             </div>
         </div>
     </div>
 
-<<<<<<< HEAD
-    <div class="col-md-8">
-        <div class="card shadow-sm">
-            <div class="card-header bg-white fw-bold">Daftar Karyawan</div>
-            <div class="card-body p-0">
-                <table class="table table-hover align-middle mb-0">
-                    <table class="table table-hover align-middle mb-0">
-                    <thead class="table-light">
-                        <tr>
-                            <th>NIP (Auto)</th>
-                            <th>Nama</th>
-                            <th>Departemen</th>
-                            <th>Email</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        {% for emp in employees %}
-                        <tr>
-                            <td><code>{{ emp.emp_code }}</code></td>
-                            <td><strong>{{ emp.full_name }}</strong></td>
-                            <td><span class="badge bg-secondary">{{ emp.department }}</span></td>
-                            <td>{{ emp.email or '-' }}</td>
-                        </tr>
-                        {% else %}
-                        <tr><td colspan="4" class="text-center py-3">Belum ada data karyawan.</td></tr>
-                        {% endfor %}
-                    </tbody>
-                </table>
-            </div>
-=======
     <!-- TABEL KARYAWAN -->
     <div class="card-body p-3">
         <div class="table-responsive">
@@ -161,7 +83,7 @@
                             <!-- Tombol Edit & Hapus (HANYA DITAMPILKAN UNTUK HRD, IT, DAN ADMIN) -->
                             {% if current_user.role in ['HRD', 'IT', 'Admin'] %}
                             <button type="button" class="btn btn-sm btn-outline-warning fw-semibold" data-bs-toggle="modal" data-bs-target="#editEmployeeModal{{ emp.id }}">
-                                ✏️️ Edit
+                                ✏ Edit
                             </button>
                             <a href="/employees/delete/{{ emp.id }}" class="btn btn-sm btn-outline-danger fw-semibold" onclick="return confirm('Hapus data karyawan ini?')">Hapus</a>
                             {% endif %}
@@ -174,7 +96,6 @@
                     {% endfor %}
                 </tbody>
             </table>
->>>>>>> d314253 (Add complete IT Asset Management modules, templates, and static assets)
         </div>
     </div>
 </div>

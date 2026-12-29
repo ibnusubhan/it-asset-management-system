@@ -1,233 +1,395 @@
-{% extends 'base.html' %}
+{% extends "base.html" %}
 
 {% block content %}
-<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
-
 <style>
-    .card-gradient-primary {
-        background: linear-gradient(135deg, #1e3c72 0%, #2a5298 100%);
-        color: white;
+    .kpi-card {
+        border: 0;
+        border-radius: 14px;
+        transition: transform 0.18s ease, box-shadow 0.18s ease;
+        position: relative;
+        overflow: hidden;
+        cursor: pointer;
     }
-    .card-gradient-success {
-        background: linear-gradient(135deg, #11998e 0%, #38ef7d 100%);
-        color: white;
-    }
-    .card-gradient-info {
-        background: linear-gradient(135deg, #00b4db 0%, #0083b0 100%);
-        color: white;
-    }
-    .card-gradient-dms {
-        background: linear-gradient(135deg, #d35400 0%, #e67e22 100%);
-        color: white;
-    }
-    .card-gradient-warning {
-        background: linear-gradient(135deg, #f7971e 0%, #ffd200 100%);
-        color: white;
-    }
-    .card-gradient-danger {
-        background: linear-gradient(135deg, #cb2d3e 0%, #ef473a 100%);
-        color: white;
-    }
-    .analytics-card {
-        border: none;
-        border-radius: 12px;
-        transition: transform 0.2s ease, box-shadow 0.2s ease;
-    }
-    .analytics-card:hover {
+    .kpi-card:hover {
         transform: translateY(-3px);
-        box-shadow: 0 8px 20px rgba(0,0,0,0.12) !important;
+        box-shadow: 0 10px 22px rgba(0, 0, 0, 0.14) !important;
     }
-    .chart-box {
-        background: #ffffff;
+    .kpi-icon-bg {
+        position: absolute;
+        right: 12px;
+        top: 10px;
+        font-size: 2.3rem;
+        opacity: 0.18;
+        line-height: 1;
+    }
+    .chart-card {
+        border: 0;
+        border-radius: 14px;
+        box-shadow: 0 2px 10px rgba(0, 0, 0, 0.04);
+    }
+    .chart-box-md {
+        position: relative;
+        height: 275px;
+        width: 100%;
+    }
+    .chart-box-sm {
+        position: relative;
+        height: 240px;
+        width: 100%;
+    }
+    .status-pill-card {
         border-radius: 12px;
-        border: 1px solid #eef2f5;
+        border: 1px solid #e9ecef;
+        background: #ffffff;
+        transition: transform 0.15s ease, box-shadow 0.15s ease;
+    }
+    .status-pill-card.clickable {
+        cursor: pointer;
+    }
+    .status-pill-card.clickable:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 6px 16px rgba(0, 0, 0, 0.08) !important;
     }
 </style>
 
-{% set total_repair = (stats_it.repair or 0) + (stats_ga.repair or 0) + (stats_dms.repair or 0) %}
-{% set total_damaged = (stats_it.damaged or 0) + (stats_ga.damaged or 0) + (stats_dms.ng_count or 0) %}
+{# HITUNG TOTAL GABUNGAN 6 DEPARTEMEN #}
+{% set it_tot = stats_it['total'] or 0 %}
+{% set ga_tot = stats_ga['total'] or 0 %}
+{% set dms_tot = stats_dms['total'] or 0 %}
+{% set wh_tot = stats_wh['total'] or 0 %}
+{% set qc_tot = stats_qc['total'] or 0 %}
+{% set inj_tot = stats_inj['total'] or 0 %}
+{% set grand_total = it_tot + ga_tot + dms_tot + wh_tot + qc_tot + inj_tot %}
 
-<div class="container-fluid py-3">
+{% set total_active = (stats_it['in_use'] or 0) + (stats_ga['in_use'] or 0) + (stats_dms['ok_count'] or 0) + (stats_wh['ok_count'] or 0) + (stats_qc['ok_count'] or 0) + (stats_inj['ok_count'] or 0) %}
+{% set total_avail = (stats_it['available'] or 0) + (stats_ga['available'] or 0) + (stats_dms['off_count'] or 0) + (stats_wh['off_count'] or 0) + (stats_qc['off_count'] or 0) + (stats_inj['off_count'] or 0) %}
+{% set total_repair = (stats_it['repair'] or 0) + (stats_ga['repair'] or 0) + (stats_dms['repair'] or 0) + (stats_wh['repair'] or 0) + (stats_qc['repair'] or 0) + (stats_inj['repair'] or 0) %}
+{% set total_damaged = (stats_it['damaged'] or 0) + (stats_ga['damaged'] or 0) + (stats_dms['ng_count'] or 0) + (stats_wh['ng_count'] or 0) + (stats_qc['ng_count'] or 0) + (stats_inj['ng_count'] or 0) %}
 
-    <!-- HEADER DASHBOARD -->
-    <div class="d-flex flex-column flex-sm-row justify-content-between align-items-sm-center gap-3 mb-4">
-        <div>
-            <h2 class="fw-bold fs-3 mb-1">📊 Executive Analytics & Visualisasi</h2>
-            <p class="text-muted mb-0">Ringkasan eksekutif dan distribusi penggunaan aset IT, General Assets (GA) & Asset DMS secara real-time.</p>
-        </div>
-        <div class="d-flex align-items-center gap-2">
-            <!-- TOMBOL EKSPOR MASTER EXCEL GABUNGAN -->
-            <a href="/export/all-assets/excel" class="btn btn-success fw-bold btn-sm px-3 py-2 shadow-sm">
-                📊 Download Master Excel (IT + GA + DMS)
-            </a>
-            <span class="badge bg-light text-dark border px-3 py-2 fw-semibold">
-                🟢 Live Status Database
-            </span>
-        </div>
+<!-- HEADER EXECUTIVE ANALYTICS -->
+<div class="d-flex flex-column flex-xl-row justify-content-between align-items-xl-center gap-3 mb-4">
+    <div>
+        <h3 class="fw-bold text-dark mb-1">📊 Executive Analytics & Visualisasi</h3>
+        <p class="text-muted small mb-0">
+            Ringkasan eksekutif & distribusi seluruh aset perusahaan (<strong>IT, GA, DMS, Warehouse, QC & Injection</strong>) secara real-time.
+        </p>
     </div>
+    <div class="d-flex flex-wrap align-items-center gap-2">
+        <a href="/export/all-assets/excel" class="btn btn-success btn-sm fw-semibold shadow-sm px-3 py-2">
+            <i class="bi bi-file-earmark-excel-fill me-1"></i> Download Master Excel (6 Divisi)
+        </a>
+        <a href="/all-assets" class="btn btn-outline-primary btn-sm fw-semibold px-3 py-2">
+            <i class="bi bi-grid-3x3-gap-fill me-1"></i> Tabel Gabungan ({{ "{:,}".format(grand_total) }})
+        </a>
+        <span class="badge bg-light text-success border border-success-subtle px-3 py-2 fw-semibold">
+            <i class="bi bi-circle-fill me-1" style="font-size: 8px;"></i> Live Database
+        </span>
+    </div>
+</div>
 
-    <!-- METRIC CARDS RINGKASAN KESELURUHAN (INTERAKTIF/BISA DIKLIK) -->
-    <div class="row g-3 mb-4">
-        <!-- TOTAL ASET IT -->
-        <div class="col-12 col-sm-6 col-xl">
-            <div class="card analytics-card card-gradient-primary p-3 shadow-sm h-100" style="cursor: pointer;" data-bs-toggle="modal" data-bs-target="#modalDetailIT">
-                <div class="d-flex justify-content-between align-items-center">
-                    <div>
-                        <small class="text-white-50 text-uppercase fw-bold">Total Aset IT</small>
-                        <h2 class="fw-bold mb-0 mt-1">{{ stats_it.total or 0 }} <span class="fs-6 fw-normal">Unit</span></h2>
-                    </div>
-                    <div class="fs-1 opacity-50">💻</div>
+<!-- BARIS 1: 6 KARTU DEPARTEMEN (KLIK UNTUK RINCIAN MODAL) -->
+<div class="row g-3 mb-4">
+    <!-- 1. IT -->
+    <div class="col-12 col-sm-6 col-lg-4 col-xl-2">
+        <div class="card kpi-card text-white shadow-sm h-100" style="background: linear-gradient(135deg, #1e3a8a, #2563eb);" data-bs-toggle="modal" data-bs-target="#modalDetailIT">
+            <div class="card-body p-3 d-flex flex-column justify-content-between">
+                <i class="bi bi-laptop kpi-icon-bg"></i>
+                <div>
+                    <div class="text-uppercase fw-bold opacity-75" style="font-size: 11px; letter-spacing: 0.5px;">Asset IT</div>
+                    <div class="fs-3 fw-bold my-1">{{ it_tot }} <span class="fs-6 fw-normal">Unit</span></div>
                 </div>
-                <div class="mt-2 small text-white-50 d-flex justify-content-between align-items-center">
-                    <span>Active: {{ stats_it.in_use or 0 }} | Stok: {{ stats_it.available or 0 }}</span>
-                    <span class="badge bg-white text-primary rounded-pill px-2 py-1">🔍 Detail »</span>
-                </div>
-            </div>
-        </div>
-
-        <!-- TOTAL ASET GA -->
-        <div class="col-12 col-sm-6 col-xl">
-            <div class="card analytics-card card-gradient-info p-3 shadow-sm h-100" style="cursor: pointer;" data-bs-toggle="modal" data-bs-target="#modalDetailGA">
-                <div class="d-flex justify-content-between align-items-center">
-                    <div>
-                        <small class="text-white-50 text-uppercase fw-bold">Total General Assets</small>
-                        <h2 class="fw-bold mb-0 mt-1">{{ stats_ga.total or 0 }} <span class="fs-6 fw-normal">Unit</span></h2>
-                    </div>
-                    <div class="fs-1 opacity-50">🏢</div>
-                </div>
-                <div class="mt-2 small text-white-50 d-flex justify-content-between align-items-center">
-                    <span>Office, Furnitur, Vehicles</span>
-                    <span class="badge bg-white text-info rounded-pill px-2 py-1">🔍 Detail »</span>
-                </div>
-            </div>
-        </div>
-
-        <!-- TOTAL ASSET DMS -->
-        <div class="col-12 col-sm-6 col-xl">
-            <div class="card analytics-card card-gradient-dms p-3 shadow-sm h-100" style="cursor: pointer;" data-bs-toggle="modal" data-bs-target="#modalDetailDMS">
-                <div class="d-flex justify-content-between align-items-center">
-                    <div>
-                        <small class="text-white-50 text-uppercase fw-bold">Total Asset DMS</small>
-                        <h2 class="fw-bold mb-0 mt-1">{{ stats_dms.total or 0 }} <span class="fs-6 fw-normal">Unit</span></h2>
-                    </div>
-                    <div class="fs-1 opacity-50">🏭</div>
-                </div>
-                <div class="mt-2 small text-white-50 d-flex justify-content-between align-items-center">
-                    <span>OK: {{ stats_dms.ok_count or 0 }} | NG: {{ stats_dms.ng_count or 0 }}</span>
-                    <span class="badge bg-white text-dark rounded-pill px-2 py-1">🔍 Detail »</span>
-                </div>
-            </div>
-        </div>
-
-        <!-- PERBAIKAN / MAINTENANCE -->
-        <div class="col-12 col-sm-6 col-xl">
-            <div class="card analytics-card card-gradient-warning p-3 shadow-sm h-100" style="cursor: pointer;" data-bs-toggle="modal" data-bs-target="#modalDetailRepair">
-                <div class="d-flex justify-content-between align-items-center">
-                    <div>
-                        <small class="text-white-50 text-uppercase fw-bold">Total Perbaikan (Repair)</small>
-                        <h2 class="fw-bold mb-0 mt-1">{{ total_repair }} <span class="fs-6 fw-normal">Unit</span></h2>
-                    </div>
-                    <div class="fs-1 opacity-50">🛠️</div>
-                </div>
-                <div class="mt-2 small text-white-50 d-flex justify-content-between align-items-center">
-                    <span>IT: {{ stats_it.repair or 0 }} | GA: {{ stats_ga.repair or 0 }} | DMS: {{ stats_dms.repair or 0 }}</span>
-                    <span class="badge bg-white text-dark rounded-pill px-2 py-1">🔍 Detail »</span>
-                </div>
-            </div>
-        </div>
-
-        <!-- RUSAK / DAMAGED -->
-        <div class="col-12 col-sm-6 col-xl">
-            <div class="card analytics-card card-gradient-danger p-3 shadow-sm h-100" style="cursor: pointer;" data-bs-toggle="modal" data-bs-target="#modalDetailDamaged">
-                <div class="d-flex justify-content-between align-items-center">
-                    <div>
-                        <small class="text-white-50 text-uppercase fw-bold">Total Rusak (Damaged)</small>
-                        <h2 class="fw-bold mb-0 mt-1">{{ total_damaged }} <span class="fs-6 fw-normal">Unit</span></h2>
-                    </div>
-                    <div class="fs-1 opacity-50">⚠️</div>
-                </div>
-                <div class="mt-2 small text-white-50 d-flex justify-content-between align-items-center">
-                    <span>IT: {{ stats_it.damaged or 0 }} | GA: {{ stats_ga.damaged or 0 }} | DMS: {{ stats_dms.ng_count or 0 }}</span>
-                    <span class="badge bg-white text-danger rounded-pill px-2 py-1">🔍 Detail »</span>
+                <div class="d-flex justify-content-between align-items-center mt-2 pt-2 border-top border-white border-opacity-25">
+                    <small style="font-size: 11px;">Aktif: {{ stats_it['in_use'] or 0 }} | Stok: {{ stats_it['available'] or 0 }}</small>
+                    <span class="badge bg-white text-primary">Detail »</span>
                 </div>
             </div>
         </div>
     </div>
 
-    <!-- ROW CHARTS ASET IT & DEPARTEMEN -->
-    <div class="row g-4 mb-4">
-        <!-- BAR CHART: DISTRIBUSI PER DEPARTEMEN -->
-        <div class="col-12 col-lg-7">
-            <div class="chart-box p-4 shadow-sm h-100">
-                <div class="d-flex justify-content-between align-items-center mb-3">
-                    <h5 class="fw-bold m-0 text-dark">🏢 Distribusi Aset IT per Departemen</h5>
-                    <span class="badge bg-light text-secondary">Top Departments</span>
+    <!-- 2. GA -->
+    <div class="col-12 col-sm-6 col-lg-4 col-xl-2">
+        <div class="card kpi-card text-white shadow-sm h-100" style="background: linear-gradient(135deg, #047857, #10b981);" data-bs-toggle="modal" data-bs-target="#modalDetailGA">
+            <div class="card-body p-3 d-flex flex-column justify-content-between">
+                <i class="bi bi-building kpi-icon-bg"></i>
+                <div>
+                    <div class="text-uppercase fw-bold opacity-75" style="font-size: 11px; letter-spacing: 0.5px;">General Asset (GA)</div>
+                    <div class="fs-3 fw-bold my-1">{{ ga_tot }} <span class="fs-6 fw-normal">Unit</span></div>
                 </div>
-                <div style="position: relative; height: 320px;">
-                    <canvas id="deptChart"></canvas>
-                </div>
-            </div>
-        </div>
-
-        <!-- DOUGHNUT CHART: KOMPOSISI KATEGORI IT -->
-        <div class="col-12 col-lg-5">
-            <div class="chart-box p-4 shadow-sm h-100">
-                <div class="d-flex justify-content-between align-items-center mb-3">
-                    <h5 class="fw-bold m-0 text-dark">💻 Komposisi Kategori Perangkat IT</h5>
-                </div>
-                <div style="position: relative; height: 320px;" class="d-flex align-items-center justify-content-center">
-                    <canvas id="categoryChart"></canvas>
+                <div class="d-flex justify-content-between align-items-center mt-2 pt-2 border-top border-white border-opacity-25">
+                    <small style="font-size: 11px;">Baik: {{ (stats_ga['in_use'] or 0) + (stats_ga['available'] or 0) }} | NG: {{ stats_ga['damaged'] or 0 }}</small>
+                    <span class="badge bg-white text-success">Detail »</span>
                 </div>
             </div>
         </div>
     </div>
 
-    <!-- ROW CHARTS LOKASI GA, KATEGORI DMS & KONDISI ASET TOTAL -->
-    <div class="row g-4 mb-4">
-        <!-- BAR CHART: SEBARAN LOKASI GENERAL ASSETS -->
-        <div class="col-12 col-lg-4">
-            <div class="chart-box p-4 shadow-sm h-100">
-                <div class="d-flex justify-content-between align-items-center mb-3">
-                    <h5 class="fw-bold m-0 text-dark fs-6">📍 Sebaran Area & Lokasi Utama GA</h5>
+    <!-- 3. DMS -->
+    <div class="col-12 col-sm-6 col-lg-4 col-xl-2">
+        <div class="card kpi-card text-white shadow-sm h-100" style="background: linear-gradient(135deg, #c2410c, #f97316);" data-bs-toggle="modal" data-bs-target="#modalDetailDMS">
+            <div class="card-body p-3 d-flex flex-column justify-content-between">
+                <i class="bi bi-box-seam kpi-icon-bg"></i>
+                <div>
+                    <div class="text-uppercase fw-bold opacity-75" style="font-size: 11px; letter-spacing: 0.5px;">Asset DMS</div>
+                    <div class="fs-3 fw-bold my-1">{{ dms_tot }} <span class="fs-6 fw-normal">Unit</span></div>
                 </div>
-                <div style="position: relative; height: 280px;">
+                <div class="d-flex justify-content-between align-items-center mt-2 pt-2 border-top border-white border-opacity-25">
+                    <small style="font-size: 11px;">OK: {{ stats_dms['ok_count'] or 0 }} | NG: {{ stats_dms['ng_count'] or 0 }}</small>
+                    <span class="badge bg-white" style="color: #c2410c;">Detail »</span>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 4. WAREHOUSE -->
+    <div class="col-12 col-sm-6 col-lg-4 col-xl-2">
+        <div class="card kpi-card text-white shadow-sm h-100" style="background: linear-gradient(135deg, #5b21b6, #8b5cf6);" data-bs-toggle="modal" data-bs-target="#modalDetailWH">
+            <div class="card-body p-3 d-flex flex-column justify-content-between">
+                <i class="bi bi-buildings kpi-icon-bg"></i>
+                <div>
+                    <div class="text-uppercase fw-bold opacity-75" style="font-size: 11px; letter-spacing: 0.5px;">Warehouse (W/H)</div>
+                    <div class="fs-3 fw-bold my-1">{{ wh_tot }} <span class="fs-6 fw-normal">Unit</span></div>
+                </div>
+                <div class="d-flex justify-content-between align-items-center mt-2 pt-2 border-top border-white border-opacity-25">
+                    <small style="font-size: 11px;">OK: {{ stats_wh['ok_count'] or 0 }} | NG: {{ stats_wh['ng_count'] or 0 }}</small>
+                    <span class="badge bg-white" style="color: #5b21b6;">Detail »</span>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 5. QUALITY CONTROL -->
+    <div class="col-12 col-sm-6 col-lg-4 col-xl-2">
+        <div class="card kpi-card text-white shadow-sm h-100" style="background: linear-gradient(135deg, #be123c, #f43f5e);" data-bs-toggle="modal" data-bs-target="#modalDetailQC">
+            <div class="card-body p-3 d-flex flex-column justify-content-between">
+                <i class="bi bi-rulers kpi-icon-bg"></i>
+                <div>
+                    <div class="text-uppercase fw-bold opacity-75" style="font-size: 11px; letter-spacing: 0.5px;">Quality Control</div>
+                    <div class="fs-3 fw-bold my-1">{{ qc_tot }} <span class="fs-6 fw-normal">Unit</span></div>
+                </div>
+                <div class="d-flex justify-content-between align-items-center mt-2 pt-2 border-top border-white border-opacity-25">
+                    <small style="font-size: 11px;">OK: {{ stats_qc['ok_count'] or 0 }} | NG: {{ stats_qc['ng_count'] or 0 }}</small>
+                    <span class="badge bg-white text-danger">Detail »</span>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 6. INJECTION -->
+    <div class="col-12 col-sm-6 col-lg-4 col-xl-2">
+        <div class="card kpi-card text-white shadow-sm h-100" style="background: linear-gradient(135deg, #115e59, #0d9488);" data-bs-toggle="modal" data-bs-target="#modalDetailINJ">
+            <div class="card-body p-3 d-flex flex-column justify-content-between">
+                <i class="bi bi-gear-wide-connected kpi-icon-bg"></i>
+                <div>
+                    <div class="text-uppercase fw-bold opacity-75" style="font-size: 11px; letter-spacing: 0.5px;">Injection (INJ)</div>
+                    <div class="fs-3 fw-bold my-1">{{ inj_tot }} <span class="fs-6 fw-normal">Unit</span></div>
+                </div>
+                <div class="d-flex justify-content-between align-items-center mt-2 pt-2 border-top border-white border-opacity-25">
+                    <small style="font-size: 11px;">OK: {{ stats_inj['ok_count'] or 0 }} | NG: {{ stats_inj['ng_count'] or 0 }}</small>
+                    <span class="badge bg-white" style="color: #0f766e;">Detail »</span>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- BARIS 2: RINGKASAN KONDISI GLOBAL (4 METRIK BERSIH & KONTRAS TINGGI) -->
+<div class="row g-3 mb-4">
+    <div class="col-6 col-lg-3">
+        <a href="/all-assets" class="text-decoration-none">
+            <div class="status-pill-card clickable p-3 shadow-sm d-flex align-items-center justify-content-between h-100">
+                <div>
+                    <span class="text-muted text-uppercase fw-bold d-block" style="font-size: 11px;">Total Seluruh Aset</span>
+                    <span class="fs-4 fw-bold text-dark">{{ "{:,}".format(grand_total) }} <small class="fs-6 text-muted fw-normal">Unit</small></span>
+                    <small class="text-primary d-block" style="font-size: 11px;">6 Departemen Terintegrasi »</small>
+                </div>
+                <div class="rounded-circle bg-primary bg-opacity-10 text-primary d-flex align-items-center justify-content-center" style="width: 44px; height: 44px;">
+                    <i class="bi bi-layers-fill fs-5"></i>
+                </div>
+            </div>
+        </a>
+    </div>
+    <div class="col-6 col-lg-3">
+        <a href="/all-assets?status=In Use" class="text-decoration-none">
+            <div class="status-pill-card clickable p-3 shadow-sm d-flex align-items-center justify-content-between h-100">
+                <div>
+                    <span class="text-muted text-uppercase fw-bold d-block" style="font-size: 11px;">Aktif / Kondisi OK</span>
+                    <span class="fs-4 fw-bold text-success">{{ "{:,}".format(total_active) }} <small class="fs-6 text-muted fw-normal">Unit</small></span>
+                    <small class="text-muted d-block" style="font-size: 11px;">Stok / Stand-by: {{ total_avail }} Unit</small>
+                </div>
+                <div class="rounded-circle bg-success bg-opacity-10 text-success d-flex align-items-center justify-content-center" style="width: 44px; height: 44px;">
+                    <i class="bi bi-check-circle-fill fs-5"></i>
+                </div>
+            </div>
+        </a>
+    </div>
+    <div class="col-6 col-lg-3">
+        <div class="status-pill-card clickable p-3 shadow-sm d-flex align-items-center justify-content-between h-100" data-bs-toggle="modal" data-bs-target="#modalDetailRepair">
+            <div>
+                <span class="text-muted text-uppercase fw-bold d-block" style="font-size: 11px;">Perbaikan (Repair)</span>
+                <span class="fs-4 fw-bold text-warning-emphasis">{{ total_repair }} <small class="fs-6 text-muted fw-normal">Unit</small></span>
+                <small class="text-muted d-block" style="font-size: 11px;">
+                    IT:{{ stats_it['repair'] or 0 }} · GA:{{ stats_ga['repair'] or 0 }} · Prod:{{ (stats_dms['repair'] or 0) + (stats_wh['repair'] or 0) + (stats_qc['repair'] or 0) + (stats_inj['repair'] or 0) }} »
+                </small>
+            </div>
+            <div class="rounded-circle bg-warning bg-opacity-25 text-warning-emphasis d-flex align-items-center justify-content-center" style="width: 44px; height: 44px;">
+                <i class="bi bi-tools fs-5"></i>
+            </div>
+        </div>
+    </div>
+    <div class="col-6 col-lg-3">
+        <div class="status-pill-card clickable p-3 shadow-sm d-flex align-items-center justify-content-between h-100" data-bs-toggle="modal" data-bs-target="#modalDetailDamaged">
+            <div>
+                <span class="text-muted text-uppercase fw-bold d-block" style="font-size: 11px;">Rusak / NG / Disposal</span>
+                <span class="fs-4 fw-bold text-danger">{{ total_damaged }} <small class="fs-6 text-muted fw-normal">Unit</small></span>
+                <small class="text-muted d-block" style="font-size: 11px;">
+                    IT:{{ stats_it['damaged'] or 0 }} · GA:{{ stats_ga['damaged'] or 0 }} · Prod:{{ (stats_dms['ng_count'] or 0) + (stats_wh['ng_count'] or 0) + (stats_qc['ng_count'] or 0) + (stats_inj['ng_count'] or 0) }} »
+                </small>
+            </div>
+            <div class="rounded-circle bg-danger bg-opacity-10 text-danger d-flex align-items-center justify-content-center" style="width: 44px; height: 44px;">
+                <i class="bi bi-exclamation-triangle-fill fs-5"></i>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- BARIS 3: KOMPARASI 6 DIVISI & STATUS KESEHATAN GLOBAL -->
+<div class="row g-3 mb-4">
+    <div class="col-12 col-lg-7">
+        <div class="card chart-card h-100">
+            <div class="card-body p-4">
+                <div class="d-flex justify-content-between align-items-center mb-3">
+                    <h6 class="fw-bold mb-0"><i class="bi bi-bar-chart-steps text-primary me-2"></i>Perbandingan Jumlah Aset per Divisi</h6>
+                    <span class="badge bg-light text-secondary border">6 Departemen</span>
+                </div>
+                <div class="chart-box-sm">
+                    <canvas id="divisionCompareChart"></canvas>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="col-12 col-lg-5">
+        <div class="card chart-card h-100">
+            <div class="card-body p-4">
+                <div class="d-flex justify-content-between align-items-center mb-3">
+                    <h6 class="fw-bold mb-0"><i class="bi bi-pie-chart-fill text-success me-2"></i>Status Kesehatan Global (6 Divisi)</h6>
+                    <span class="badge bg-light text-secondary border">{{ "{:,}".format(grand_total) }} Unit</span>
+                </div>
+                <div class="chart-box-sm">
+                    <canvas id="globalHealthChart"></canvas>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- BARIS 4: ANALITIK ASET IT -->
+<div class="row g-3 mb-4">
+    <div class="col-12 col-lg-7">
+        <div class="card chart-card h-100">
+            <div class="card-body p-4">
+                <div class="d-flex justify-content-between align-items-center mb-3">
+                    <h6 class="fw-bold mb-0"><i class="bi bi-people-fill text-primary me-2"></i>Distribusi Aset IT per Departemen Karyawan</h6>
+                    <span class="text-muted small">Active Assignments</span>
+                </div>
+                <div class="chart-box-md">
+                    <canvas id="itDeptChart"></canvas>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="col-12 col-lg-5">
+        <div class="card chart-card h-100">
+            <div class="card-body p-4">
+                <div class="d-flex justify-content-between align-items-center mb-3">
+                    <h6 class="fw-bold mb-0"><i class="bi bi-pc-display text-info me-2"></i>Komposisi Kategori Perangkat IT</h6>
+                    <span class="badge bg-primary-subtle text-primary">{{ it_tot }} Unit</span>
+                </div>
+                <div class="chart-box-md">
+                    <canvas id="itCategoryChart"></canvas>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- BARIS 5: ANALITIK GA, DMS & WAREHOUSE -->
+<div class="row g-3 mb-4">
+    <div class="col-12 col-lg-4">
+        <div class="card chart-card h-100">
+            <div class="card-body p-4">
+                <div class="d-flex justify-content-between align-items-center mb-3">
+                    <h6 class="fw-bold mb-0"><i class="bi bi-geo-alt-fill text-success me-2"></i>Sebaran Lokasi Utama GA</h6>
+                    <span class="badge bg-success-subtle text-success">{{ ga_tot }} Unit</span>
+                </div>
+                <div class="chart-box-sm">
                     <canvas id="gaLocationChart"></canvas>
                 </div>
             </div>
         </div>
-
-        <!-- DOUGHNUT CHART: KOMPOSISI KATEGORI DMS -->
-        <div class="col-12 col-lg-4">
-            <div class="chart-box p-4 shadow-sm h-100">
+    </div>
+    <div class="col-12 col-lg-4">
+        <div class="card chart-card h-100">
+            <div class="card-body p-4">
                 <div class="d-flex justify-content-between align-items-center mb-3">
-                    <h5 class="fw-bold m-0 text-dark fs-6">🏭 Komposisi Kategori Asset DMS</h5>
+                    <h6 class="fw-bold mb-0"><i class="bi bi-box-seam-fill text-warning me-2"></i>Kategori Asset DMS</h6>
+                    <span class="badge bg-warning-subtle text-warning-emphasis">{{ dms_tot }} Unit</span>
                 </div>
-                <div style="position: relative; height: 280px;" class="d-flex align-items-center justify-content-center">
+                <div class="chart-box-sm">
                     <canvas id="dmsCategoryChart"></canvas>
                 </div>
             </div>
         </div>
-
-        <!-- PIE CHART: PERBANDINGAN STATUS KESEHATAN ASET -->
-        <div class="col-12 col-lg-4">
-            <div class="chart-box p-4 shadow-sm h-100">
+    </div>
+    <div class="col-12 col-lg-4">
+        <div class="card chart-card h-100">
+            <div class="card-body p-4">
                 <div class="d-flex justify-content-between align-items-center mb-3">
-                    <h5 class="fw-bold m-0 text-dark fs-6">🩺 Status Kesehatan Total (IT+GA+DMS)</h5>
+                    <h6 class="fw-bold mb-0"><i class="bi bi-buildings-fill me-2" style="color:#6f42c1;"></i>Kategori Asset Warehouse</h6>
+                    <span class="badge text-white" style="background-color:#6f42c1;">{{ wh_tot }} Unit</span>
                 </div>
-                <div style="position: relative; height: 280px;" class="d-flex align-items-center justify-content-center">
-                    <canvas id="healthStatusChart"></canvas>
+                <div class="chart-box-sm">
+                    <canvas id="whCategoryChart"></canvas>
                 </div>
             </div>
         </div>
     </div>
-
 </div>
 
-<!-- =================================================== -->
-<!-- MODAL DETAIL POP-UP UNTUK MASING-MASING KARTU METRIK -->
-<!-- =================================================== -->
+<!-- BARIS 6: ANALITIK QUALITY CONTROL & INJECTION -->
+<div class="row g-3">
+    <div class="col-12 col-lg-6">
+        <div class="card chart-card h-100">
+            <div class="card-body p-4">
+                <div class="d-flex justify-content-between align-items-center mb-3">
+                    <h6 class="fw-bold mb-0"><i class="bi bi-rulers text-danger me-2"></i>Komposisi Kategori Asset QC</h6>
+                    <span class="badge bg-danger-subtle text-danger">{{ qc_tot }} Unit</span>
+                </div>
+                <div class="chart-box-sm">
+                    <canvas id="qcCategoryChart"></canvas>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="col-12 col-lg-6">
+        <div class="card chart-card h-100">
+            <div class="card-body p-4">
+                <div class="d-flex justify-content-between align-items-center mb-3">
+                    <h6 class="fw-bold mb-0"><i class="bi bi-gear-wide-connected me-2" style="color:#0f766e;"></i>Komposisi Kategori Asset Injection</h6>
+                    <span class="badge text-white" style="background-color:#0f766e;">{{ inj_tot }} Unit</span>
+                </div>
+                <div class="chart-box-sm">
+                    <canvas id="injCategoryChart"></canvas>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
 
-<!-- MODAL 1: DETAIL ASET IT -->
+<!-- =========================================================================
+     MODAL POP-UP DETAIL PER DEPARTEMEN & STATUS KONDISI
+     ========================================================================= -->
+
+<!-- MODAL IT -->
 <div class="modal fade" id="modalDetailIT" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered">
         <div class="modal-content border-0 shadow">
@@ -239,19 +401,19 @@
                 <div class="list-group list-group-flush">
                     <div class="list-group-item d-flex justify-content-between align-items-center">
                         <span>Status Active / In Use</span>
-                        <span class="badge bg-success rounded-pill fs-6">{{ stats_it.in_use or 0 }} Unit</span>
+                        <span class="badge bg-success rounded-pill fs-6">{{ stats_it['in_use'] or 0 }} Unit</span>
                     </div>
                     <div class="list-group-item d-flex justify-content-between align-items-center">
                         <span>Status Stok / Available</span>
-                        <span class="badge bg-info text-white rounded-pill fs-6">{{ stats_it.available or 0 }} Unit</span>
+                        <span class="badge bg-info text-white rounded-pill fs-6">{{ stats_it['available'] or 0 }} Unit</span>
                     </div>
                     <div class="list-group-item d-flex justify-content-between align-items-center">
                         <span>Dalam Perbaikan / Repair</span>
-                        <span class="badge bg-warning text-dark rounded-pill fs-6">{{ stats_it.repair or 0 }} Unit</span>
+                        <span class="badge bg-warning text-dark rounded-pill fs-6">{{ stats_it['repair'] or 0 }} Unit</span>
                     </div>
                     <div class="list-group-item d-flex justify-content-between align-items-center">
                         <span>Kondisi Rusak / Damaged</span>
-                        <span class="badge bg-danger rounded-pill fs-6">{{ stats_it.damaged or 0 }} Unit</span>
+                        <span class="badge bg-danger rounded-pill fs-6">{{ stats_it['damaged'] or 0 }} Unit</span>
                     </div>
                 </div>
             </div>
@@ -263,11 +425,11 @@
     </div>
 </div>
 
-<!-- MODAL 2: DETAIL GENERAL ASSETS -->
+<!-- MODAL GA -->
 <div class="modal fade" id="modalDetailGA" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered">
         <div class="modal-content border-0 shadow">
-            <div class="modal-header bg-info text-white">
+            <div class="modal-header bg-success text-white">
                 <h5 class="modal-title fw-bold">🏢 Rincian Ringkasan General Assets (GA)</h5>
                 <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
             </div>
@@ -275,55 +437,55 @@
                 <div class="list-group list-group-flush">
                     <div class="list-group-item d-flex justify-content-between align-items-center">
                         <span>Status Active / In Use</span>
-                        <span class="badge bg-success rounded-pill fs-6">{{ stats_ga.in_use or 0 }} Unit</span>
+                        <span class="badge bg-success rounded-pill fs-6">{{ stats_ga['in_use'] or 0 }} Unit</span>
                     </div>
                     <div class="list-group-item d-flex justify-content-between align-items-center">
                         <span>Status Stok / Available</span>
-                        <span class="badge bg-info text-white rounded-pill fs-6">{{ stats_ga.available or 0 }} Unit</span>
+                        <span class="badge bg-info text-white rounded-pill fs-6">{{ stats_ga['available'] or 0 }} Unit</span>
                     </div>
                     <div class="list-group-item d-flex justify-content-between align-items-center">
                         <span>Dalam Perbaikan / Repair</span>
-                        <span class="badge bg-warning text-dark rounded-pill fs-6">{{ stats_ga.repair or 0 }} Unit</span>
+                        <span class="badge bg-warning text-dark rounded-pill fs-6">{{ stats_ga['repair'] or 0 }} Unit</span>
                     </div>
                     <div class="list-group-item d-flex justify-content-between align-items-center">
                         <span>Kondisi Rusak / Damaged</span>
-                        <span class="badge bg-danger rounded-pill fs-6">{{ stats_ga.damaged or 0 }} Unit</span>
+                        <span class="badge bg-danger rounded-pill fs-6">{{ stats_ga['damaged'] or 0 }} Unit</span>
                     </div>
                 </div>
             </div>
             <div class="modal-footer bg-light p-2">
-                <a href="/ga" class="btn btn-info text-white btn-sm fw-bold">Buka Dashboard Aset GA »</a>
+                <a href="/ga" class="btn btn-success btn-sm fw-bold">Buka Dashboard Aset GA »</a>
                 <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Tutup</button>
             </div>
         </div>
     </div>
 </div>
 
-<!-- MODAL 2B: DETAIL ASSET DMS -->
+<!-- MODAL DMS -->
 <div class="modal fade" id="modalDetailDMS" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered">
         <div class="modal-content border-0 shadow">
             <div class="modal-header text-white" style="background-color: #d35400;">
-                <h5 class="modal-title fw-bold">🏭 Rincian Ringkasan Asset DMS</h5>
+                <h5 class="modal-title fw-bold">📦 Rincian Ringkasan Asset DMS</h5>
                 <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
             </div>
             <div class="modal-body p-3">
                 <div class="list-group list-group-flush">
                     <div class="list-group-item d-flex justify-content-between align-items-center">
                         <span>Status OK / Pakai</span>
-                        <span class="badge bg-success rounded-pill fs-6">{{ stats_dms.ok_count or 0 }} Unit</span>
+                        <span class="badge bg-success rounded-pill fs-6">{{ stats_dms['ok_count'] or 0 }} Unit</span>
                     </div>
                     <div class="list-group-item d-flex justify-content-between align-items-center">
                         <span>Status OFF / Stand-by</span>
-                        <span class="badge bg-secondary rounded-pill fs-6">{{ stats_dms.off_count or 0 }} Unit</span>
+                        <span class="badge bg-secondary rounded-pill fs-6">{{ stats_dms['off_count'] or 0 }} Unit</span>
                     </div>
                     <div class="list-group-item d-flex justify-content-between align-items-center">
                         <span>Dalam Perbaikan / Repair</span>
-                        <span class="badge bg-warning text-dark rounded-pill fs-6">{{ stats_dms.repair or 0 }} Unit</span>
+                        <span class="badge bg-warning text-dark rounded-pill fs-6">{{ stats_dms['repair'] or 0 }} Unit</span>
                     </div>
                     <div class="list-group-item d-flex justify-content-between align-items-center">
                         <span>Kondisi Rusak / NG</span>
-                        <span class="badge bg-danger rounded-pill fs-6">{{ stats_dms.ng_count or 0 }} Unit</span>
+                        <span class="badge bg-danger rounded-pill fs-6">{{ stats_dms['ng_count'] or 0 }} Unit</span>
                     </div>
                 </div>
             </div>
@@ -335,7 +497,115 @@
     </div>
 </div>
 
-<!-- MODAL 3: DETAIL ASET PERBAIKAN -->
+<!-- MODAL WAREHOUSE -->
+<div class="modal fade" id="modalDetailWH" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border-0 shadow">
+            <div class="modal-header text-white" style="background-color: #6f42c1;">
+                <h5 class="modal-title fw-bold">🏭 Rincian Ringkasan Asset Warehouse (W/H)</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body p-3">
+                <div class="list-group list-group-flush">
+                    <div class="list-group-item d-flex justify-content-between align-items-center">
+                        <span>Status OK / Pakai</span>
+                        <span class="badge bg-success rounded-pill fs-6">{{ stats_wh['ok_count'] or 0 }} Unit</span>
+                    </div>
+                    <div class="list-group-item d-flex justify-content-between align-items-center">
+                        <span>Status OFF / Stand-by</span>
+                        <span class="badge bg-secondary rounded-pill fs-6">{{ stats_wh['off_count'] or 0 }} Unit</span>
+                    </div>
+                    <div class="list-group-item d-flex justify-content-between align-items-center">
+                        <span>Dalam Perbaikan / Repair</span>
+                        <span class="badge bg-warning text-dark rounded-pill fs-6">{{ stats_wh['repair'] or 0 }} Unit</span>
+                    </div>
+                    <div class="list-group-item d-flex justify-content-between align-items-center">
+                        <span>Kondisi Rusak / NG</span>
+                        <span class="badge bg-danger rounded-pill fs-6">{{ stats_wh['ng_count'] or 0 }} Unit</span>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer bg-light p-2">
+                <a href="/wh" class="btn text-white btn-sm fw-bold" style="background-color: #6f42c1;">Buka Dashboard Warehouse »</a>
+                <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Tutup</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- MODAL QUALITY CONTROL -->
+<div class="modal fade" id="modalDetailQC" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border-0 shadow">
+            <div class="modal-header bg-danger text-white">
+                <h5 class="modal-title fw-bold">🔬 Rincian Ringkasan Asset Quality Control (QC)</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body p-3">
+                <div class="list-group list-group-flush">
+                    <div class="list-group-item d-flex justify-content-between align-items-center">
+                        <span>Status OK / Pakai</span>
+                        <span class="badge bg-success rounded-pill fs-6">{{ stats_qc['ok_count'] or 0 }} Unit</span>
+                    </div>
+                    <div class="list-group-item d-flex justify-content-between align-items-center">
+                        <span>Status OFF / Stand-by</span>
+                        <span class="badge bg-secondary rounded-pill fs-6">{{ stats_qc['off_count'] or 0 }} Unit</span>
+                    </div>
+                    <div class="list-group-item d-flex justify-content-between align-items-center">
+                        <span>Dalam Perbaikan / Repair</span>
+                        <span class="badge bg-warning text-dark rounded-pill fs-6">{{ stats_qc['repair'] or 0 }} Unit</span>
+                    </div>
+                    <div class="list-group-item d-flex justify-content-between align-items-center">
+                        <span>Kondisi Rusak / NG</span>
+                        <span class="badge bg-danger rounded-pill fs-6">{{ stats_qc['ng_count'] or 0 }} Unit</span>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer bg-light p-2">
+                <a href="/qc" class="btn btn-danger btn-sm fw-bold">Buka Dashboard Asset QC »</a>
+                <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Tutup</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- MODAL INJECTION -->
+<div class="modal fade" id="modalDetailINJ" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border-0 shadow">
+            <div class="modal-header text-white" style="background-color: #0f766e;">
+                <h5 class="modal-title fw-bold">⚙️ Rincian Ringkasan Asset Injection (INJ)</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body p-3">
+                <div class="list-group list-group-flush">
+                    <div class="list-group-item d-flex justify-content-between align-items-center">
+                        <span>Status OK / Pakai</span>
+                        <span class="badge bg-success rounded-pill fs-6">{{ stats_inj['ok_count'] or 0 }} Unit</span>
+                    </div>
+                    <div class="list-group-item d-flex justify-content-between align-items-center">
+                        <span>Status OFF / Stand-by</span>
+                        <span class="badge bg-secondary rounded-pill fs-6">{{ stats_inj['off_count'] or 0 }} Unit</span>
+                    </div>
+                    <div class="list-group-item d-flex justify-content-between align-items-center">
+                        <span>Dalam Perbaikan / Repair</span>
+                        <span class="badge bg-warning text-dark rounded-pill fs-6">{{ stats_inj['repair'] or 0 }} Unit</span>
+                    </div>
+                    <div class="list-group-item d-flex justify-content-between align-items-center">
+                        <span>Kondisi Rusak / NG</span>
+                        <span class="badge bg-danger rounded-pill fs-6">{{ stats_inj['ng_count'] or 0 }} Unit</span>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer bg-light p-2">
+                <a href="/injection" class="btn text-white btn-sm fw-bold" style="background-color: #0f766e;">Buka Dashboard Injection »</a>
+                <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Tutup</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- MODAL REPAIR GLOBAL (6 DIVISI) -->
 <div class="modal fade" id="modalDetailRepair" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered">
         <div class="modal-content border-0 shadow">
@@ -344,75 +614,97 @@
                 <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
             </div>
             <div class="modal-body p-3">
-                <div class="p-3 bg-light rounded border mb-2">
-                    <div class="d-flex justify-content-between align-items-center mb-2">
-                        <span class="fw-bold text-dark">Perangkat IT (Servis/Repair)</span>
-                        <span class="badge bg-warning text-dark fw-bold">{{ stats_it.repair or 0 }} Unit</span>
-                    </div>
-                    <a href="/?status=Repair" class="btn btn-sm btn-outline-dark w-100">Lihat Daftar Aset IT Repair »</a>
-                </div>
-                <div class="p-3 bg-light rounded border mb-2">
-                    <div class="d-flex justify-content-between align-items-center mb-2">
-                        <span class="fw-bold text-dark">General Assets (Servis/Repair)</span>
-                        <span class="badge bg-warning text-dark fw-bold">{{ stats_ga.repair or 0 }} Unit</span>
-                    </div>
-                    <a href="/ga?status=Repair" class="btn btn-sm btn-outline-dark w-100">Lihat Daftar GA Repair »</a>
-                </div>
-                <div class="p-3 bg-light rounded border">
-                    <div class="d-flex justify-content-between align-items-center mb-2">
-                        <span class="fw-bold text-dark">Asset DMS (Servis/Repair)</span>
-                        <span class="badge bg-warning text-dark fw-bold">{{ stats_dms.repair or 0 }} Unit</span>
-                    </div>
-                    <a href="/dms" class="btn btn-sm btn-outline-dark w-100">Lihat Daftar Asset DMS »</a>
+                <div class="list-group list-group-flush">
+                    <a href="/?status=Repair" class="list-group-item list-group-item-action d-flex justify-content-between align-items-center">
+                        <span class="fw-semibold">💻 Perangkat IT</span>
+                        <span class="badge bg-warning text-dark">{{ stats_it['repair'] or 0 }} Unit »</span>
+                    </a>
+                    <a href="/ga?status=Repair" class="list-group-item list-group-item-action d-flex justify-content-between align-items-center">
+                        <span class="fw-semibold">🏢 General Assets (GA)</span>
+                        <span class="badge bg-warning text-dark">{{ stats_ga['repair'] or 0 }} Unit »</span>
+                    </a>
+                    <a href="/dms" class="list-group-item list-group-item-action d-flex justify-content-between align-items-center">
+                        <span class="fw-semibold">📦 Asset DMS</span>
+                        <span class="badge bg-warning text-dark">{{ stats_dms['repair'] or 0 }} Unit »</span>
+                    </a>
+                    <a href="/wh" class="list-group-item list-group-item-action d-flex justify-content-between align-items-center">
+                        <span class="fw-semibold">🏭 Asset Warehouse (W/H)</span>
+                        <span class="badge bg-warning text-dark">{{ stats_wh['repair'] or 0 }} Unit »</span>
+                    </a>
+                    <a href="/qc" class="list-group-item list-group-item-action d-flex justify-content-between align-items-center">
+                        <span class="fw-semibold">🔬 Asset Quality Control (QC)</span>
+                        <span class="badge bg-warning text-dark">{{ stats_qc['repair'] or 0 }} Unit »</span>
+                    </a>
+                    <a href="/injection" class="list-group-item list-group-item-action d-flex justify-content-between align-items-center">
+                        <span class="fw-semibold">⚙️ Asset Injection (INJ)</span>
+                        <span class="badge bg-warning text-dark">{{ stats_inj['repair'] or 0 }} Unit »</span>
+                    </a>
                 </div>
             </div>
             <div class="modal-footer bg-light p-2">
+                <a href="/all-assets?status=Repair" class="btn btn-warning btn-sm fw-bold">Lihat Semua Repair ({{ total_repair }}) »</a>
                 <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Tutup</button>
             </div>
         </div>
     </div>
 </div>
 
-<!-- MODAL 4: DETAIL ASET RUSAK -->
+<!-- MODAL DAMAGED / NG GLOBAL (6 DIVISI) -->
 <div class="modal fade" id="modalDetailDamaged" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered">
         <div class="modal-content border-0 shadow">
             <div class="modal-header bg-danger text-white">
-                <h5 class="modal-title fw-bold">⚠️ Rincian Aset Rusak (Damaged / NG)</h5>
+                <h5 class="modal-title fw-bold">⚠️ Rincian Aset Rusak / NG / Disposal</h5>
                 <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
             </div>
             <div class="modal-body p-3">
-                <div class="p-3 bg-light rounded border mb-2">
-                    <div class="d-flex justify-content-between align-items-center mb-2">
-                        <span class="fw-bold text-dark">Perangkat IT Rusak</span>
-                        <span class="badge bg-danger fw-bold">{{ stats_it.damaged or 0 }} Unit</span>
-                    </div>
-                    <a href="/?status=Damaged" class="btn btn-sm btn-outline-danger w-100">Lihat Daftar Aset IT Rusak »</a>
-                </div>
-                <div class="p-3 bg-light rounded border mb-2">
-                    <div class="d-flex justify-content-between align-items-center mb-2">
-                        <span class="fw-bold text-dark">General Assets Rusak</span>
-                        <span class="badge bg-danger fw-bold">{{ stats_ga.damaged or 0 }} Unit</span>
-                    </div>
-                    <a href="/ga?status=Damaged" class="btn btn-sm btn-outline-danger w-100">Lihat Daftar GA Rusak »</a>
-                </div>
-                <div class="p-3 bg-light rounded border">
-                    <div class="d-flex justify-content-between align-items-center mb-2">
-                        <span class="fw-bold text-dark">Asset DMS Rusak (NG)</span>
-                        <span class="badge bg-danger fw-bold">{{ stats_dms.ng_count or 0 }} Unit</span>
-                    </div>
-                    <a href="/dms" class="btn btn-sm btn-outline-danger w-100">Lihat Daftar Asset DMS »</a>
+                <div class="list-group list-group-flush">
+                    <a href="/?status=Damaged" class="list-group-item list-group-item-action d-flex justify-content-between align-items-center">
+                        <span class="fw-semibold">💻 Perangkat IT</span>
+                        <span class="badge bg-danger">{{ stats_it['damaged'] or 0 }} Unit »</span>
+                    </a>
+                    <a href="/ga?status=Damaged" class="list-group-item list-group-item-action d-flex justify-content-between align-items-center">
+                        <span class="fw-semibold">🏢 General Assets (GA)</span>
+                        <span class="badge bg-danger">{{ stats_ga['damaged'] or 0 }} Unit »</span>
+                    </a>
+                    <a href="/dms" class="list-group-item list-group-item-action d-flex justify-content-between align-items-center">
+                        <span class="fw-semibold">📦 Asset DMS</span>
+                        <span class="badge bg-danger">{{ stats_dms['ng_count'] or 0 }} Unit »</span>
+                    </a>
+                    <a href="/wh" class="list-group-item list-group-item-action d-flex justify-content-between align-items-center">
+                        <span class="fw-semibold">🏭 Asset Warehouse (W/H)</span>
+                        <span class="badge bg-danger">{{ stats_wh['ng_count'] or 0 }} Unit »</span>
+                    </a>
+                    <a href="/qc" class="list-group-item list-group-item-action d-flex justify-content-between align-items-center">
+                        <span class="fw-semibold">🔬 Asset Quality Control (QC)</span>
+                        <span class="badge bg-danger">{{ stats_qc['ng_count'] or 0 }} Unit »</span>
+                    </a>
+                    <a href="/injection" class="list-group-item list-group-item-action d-flex justify-content-between align-items-center">
+                        <span class="fw-semibold">⚙️ Asset Injection (INJ)</span>
+                        <span class="badge bg-danger">{{ stats_inj['ng_count'] or 0 }} Unit »</span>
+                    </a>
                 </div>
             </div>
             <div class="modal-footer bg-light p-2">
+                <a href="/all-assets?status=Damaged" class="btn btn-danger btn-sm fw-bold">Lihat Semua Rusak/NG ({{ total_damaged }}) »</a>
                 <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Tutup</button>
             </div>
         </div>
     </div>
 </div>
 
-<!-- PENYIMPANAN DATA DARI FLASK (BEBAS ERROR LINTER VS CODE) -->
+<!-- DATA PAYLOAD DARI FLASK (0 ERROR GARIS MERAH DI VS CODE) -->
 <div id="analytics-data"
+     data-it-tot="{{ it_tot }}"
+     data-ga-tot="{{ ga_tot }}"
+     data-dms-tot="{{ dms_tot }}"
+     data-wh-tot="{{ wh_tot }}"
+     data-qc-tot="{{ qc_tot }}"
+     data-inj-tot="{{ inj_tot }}"
+     data-total-active="{{ total_active }}"
+     data-total-avail="{{ total_avail }}"
+     data-total-repair="{{ total_repair }}"
+     data-total-damaged="{{ total_damaged }}"
      data-it-cat-labels='{{ it_cat_labels | safe }}'
      data-it-cat-data='{{ it_cat_data | safe }}'
      data-dept-labels='{{ dept_labels | safe }}'
@@ -421,102 +713,65 @@
      data-ga-loc-data='{{ ga_loc_data | safe }}'
      data-dms-cat-labels='{{ dms_cat_labels | safe }}'
      data-dms-cat-data='{{ dms_cat_data | safe }}'
-     data-total-in-use="{{ (stats_it.in_use or 0) + (stats_ga.in_use or 0) + (stats_dms.ok_count or 0) }}"
-     data-total-available="{{ (stats_it.available or 0) + (stats_ga.available or 0) + (stats_dms.off_count or 0) }}"
-     data-total-repair="{{ total_repair }}"
-     data-total-damaged="{{ total_damaged }}">
+     data-wh-cat-labels='{{ wh_cat_labels | safe }}'
+     data-wh-cat-data='{{ wh_cat_data | safe }}'
+     data-qc-cat-labels='{{ qc_cat_labels | safe }}'
+     data-qc-cat-data='{{ qc_cat_data | safe }}'
+     data-inj-cat-labels='{{ inj_cat_labels | safe }}'
+     data-inj-cat-data='{{ inj_cat_data | safe }}'>
 </div>
 
-<!-- SCRIPT CHART.JS CONFIGURATION (MURNI JAVASCRIPT) -->
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
 <script>
     const dataEl = document.getElementById('analytics-data');
 
-    const itCatLabels = JSON.parse(dataEl.dataset.itCatLabels || '[]');
-    const itCatData = JSON.parse(dataEl.dataset.itCatData || '[]');
+    const itTot = Number(dataEl.dataset.itTot || 0);
+    const gaTot = Number(dataEl.dataset.gaTot || 0);
+    const dmsTot = Number(dataEl.dataset.dmsTot || 0);
+    const whTot = Number(dataEl.dataset.whTot || 0);
+    const qcTot = Number(dataEl.dataset.qcTot || 0);
+    const injTot = Number(dataEl.dataset.injTot || 0);
 
-    const deptLabels = JSON.parse(dataEl.dataset.deptLabels || '[]');
-    const deptData = JSON.parse(dataEl.dataset.deptData || '[]');
-
-    const gaLocLabels = JSON.parse(dataEl.dataset.gaLocLabels || '[]');
-    const gaLocData = JSON.parse(dataEl.dataset.gaLocData || '[]');
-
-    const dmsCatLabels = JSON.parse(dataEl.dataset.dmsCatLabels || '[]');
-    const dmsCatData = JSON.parse(dataEl.dataset.dmsCatData || '[]');
-
-    const totalInUse = Number(dataEl.dataset.totalInUse || 0);
-    const totalAvailable = Number(dataEl.dataset.totalAvailable || 0);
+    const totalActive = Number(dataEl.dataset.totalActive || 0);
+    const totalAvail = Number(dataEl.dataset.totalAvail || 0);
     const totalRepair = Number(dataEl.dataset.totalRepair || 0);
     const totalDamaged = Number(dataEl.dataset.totalDamaged || 0);
 
-    // Palet Warna Modern
-    const modernColors = [
-        '#2563eb', '#10b981', '#f59e0b', '#ef4444', '#8b5cf6',
-        '#06b6d4', '#ec4899', '#64748b', '#3b82f6', '#14b8a6'
+    const itCatLabels = JSON.parse(dataEl.dataset.itCatLabels || '[]');
+    const itCatData = JSON.parse(dataEl.dataset.itCatData || '[]');
+    const deptLabels = JSON.parse(dataEl.dataset.deptLabels || '[]');
+    const deptData = JSON.parse(dataEl.dataset.deptData || '[]');
+    const gaLocLabels = JSON.parse(dataEl.dataset.gaLocLabels || '[]');
+    const gaLocData = JSON.parse(dataEl.dataset.gaLocData || '[]');
+    const dmsCatLabels = JSON.parse(dataEl.dataset.dmsCatLabels || '[]');
+    const dmsCatData = JSON.parse(dataEl.dataset.dmsCatData || '[]');
+    const whCatLabels = JSON.parse(dataEl.dataset.whCatLabels || '[]');
+    const whCatData = JSON.parse(dataEl.dataset.whCatData || '[]');
+    const qcCatLabels = JSON.parse(dataEl.dataset.qcCatLabels || '[]');
+    const qcCatData = JSON.parse(dataEl.dataset.qcCatData || '[]');
+    const injCatLabels = JSON.parse(dataEl.dataset.injCatLabels || '[]');
+    const injCatData = JSON.parse(dataEl.dataset.injCatData || '[]');
+
+    const palette = [
+        '#2563eb', '#10b981', '#f97316', '#8b5cf6', '#f43f5e',
+        '#0d9488', '#eab308', '#06b6d4', '#ec4899', '#64748b',
+        '#4f46e5', '#84cc16', '#d97706', '#7c3aed'
     ];
 
-    const dmsColors = [
-        '#e67e22', '#2980b9', '#27ae60', '#8e44ad', '#f1c40f', '#16a085'
-    ];
+    Chart.defaults.font.family = "'Segoe UI', system-ui, -apple-system, sans-serif";
+    Chart.defaults.font.size = 11;
 
-    // 1. Chart Distribusi per Departemen
-    new Chart(document.getElementById('deptChart'), {
+    // 1. Perbandingan 6 Divisi
+    new Chart(document.getElementById('divisionCompareChart'), {
         type: 'bar',
         data: {
-            labels: deptLabels,
+            labels: ['IT', 'General Asset (GA)', 'DMS', 'Warehouse (W/H)', 'Quality Control', 'Injection'],
             datasets: [{
-                label: 'Jumlah Aset IT',
-                data: deptData,
-                backgroundColor: '#3b82f6',
+                label: 'Total Unit Aset',
+                data: [itTot, gaTot, dmsTot, whTot, qcTot, injTot],
+                backgroundColor: ['#2563eb', '#10b981', '#f97316', '#8b5cf6', '#f43f5e', '#0d9488'],
                 borderRadius: 6,
-                maxBarThickness: 32
-            }]
-        },
-        options: {
-            responsive: true,
-            maintainAspectRatio: false,
-            plugins: {
-                legend: { display: false }
-            },
-            scales: {
-                x: { grid: { display: false }, ticks: { font: { size: 11 } } },
-                y: { grid: { color: '#f1f5f9' }, beginAtZero: true }
-            }
-        }
-    });
-
-    // 2. Chart Komposisi Kategori IT
-    new Chart(document.getElementById('categoryChart'), {
-        type: 'doughnut',
-        data: {
-            labels: itCatLabels,
-            datasets: [{
-                data: itCatData,
-                backgroundColor: modernColors,
-                borderWidth: 2,
-                borderColor: '#ffffff'
-            }]
-        },
-        options: {
-            responsive: true,
-            maintainAspectRatio: false,
-            plugins: {
-                legend: { position: 'bottom', labels: { boxWidth: 12, font: { size: 11 } } }
-            },
-            cutout: '65%'
-        }
-    });
-
-    // 3. Chart Sebaran Lokasi GA
-    new Chart(document.getElementById('gaLocationChart'), {
-        type: 'bar',
-        data: {
-            labels: gaLocLabels,
-            datasets: [{
-                label: 'Jumlah Aset GA',
-                data: gaLocData,
-                backgroundColor: '#10b981',
-                borderRadius: 6,
-                maxBarThickness: 32
+                barPercentage: 0.65
             }]
         },
         options: {
@@ -525,20 +780,115 @@
             maintainAspectRatio: false,
             plugins: { legend: { display: false } },
             scales: {
-                x: { grid: { color: '#f1f5f9' }, beginAtZero: true },
+                x: { beginAtZero: true, grid: { color: '#f1f5f9' } },
                 y: { grid: { display: false } }
             }
         }
     });
 
-    // 4. Chart Komposisi Kategori Asset DMS
+    // 2. Status Kesehatan Global (6 Divisi)
+    new Chart(document.getElementById('globalHealthChart'), {
+        type: 'doughnut',
+        data: {
+            labels: ['In Use / OK', 'Available / OFF', 'Maintenance / Repair', 'Damaged / NG'],
+            datasets: [{
+                data: [totalActive, totalAvail, totalRepair, totalDamaged],
+                backgroundColor: ['#10b981', '#3b82f6', '#f59e0b', '#ef4444'],
+                borderWidth: 2,
+                borderColor: '#ffffff'
+            }]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            cutout: '64%',
+            plugins: {
+                legend: { position: 'bottom', labels: { boxWidth: 12, padding: 12 } }
+            }
+        }
+    });
+
+    // 3. Distribusi IT per Departemen
+    new Chart(document.getElementById('itDeptChart'), {
+        type: 'bar',
+        data: {
+            labels: deptLabels,
+            datasets: [{
+                label: 'Unit Terpakai',
+                data: deptData,
+                backgroundColor: '#3b82f6',
+                borderRadius: 5,
+                maxBarThickness: 28
+            }]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: { legend: { display: false } },
+            scales: {
+                y: { beginAtZero: true, grid: { color: '#f1f5f9' } },
+                x: {
+                    grid: { display: false },
+                    ticks: { maxRotation: 40, minRotation: 25, font: { size: 10 } }
+                }
+            }
+        }
+    });
+
+    // 4. Kategori IT
+    new Chart(document.getElementById('itCategoryChart'), {
+        type: 'doughnut',
+        data: {
+            labels: itCatLabels,
+            datasets: [{
+                data: itCatData,
+                backgroundColor: palette,
+                borderWidth: 2,
+                borderColor: '#ffffff'
+            }]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            cutout: '60%',
+            plugins: {
+                legend: { position: 'right', labels: { boxWidth: 11, font: { size: 10 }, padding: 8 } }
+            }
+        }
+    });
+
+    // 5. Lokasi Utama GA
+    new Chart(document.getElementById('gaLocationChart'), {
+        type: 'bar',
+        data: {
+            labels: gaLocLabels,
+            datasets: [{
+                label: 'Unit GA',
+                data: gaLocData,
+                backgroundColor: '#10b981',
+                borderRadius: 5
+            }]
+        },
+        options: {
+            indexAxis: 'y',
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: { legend: { display: false } },
+            scales: {
+                x: { beginAtZero: true, grid: { color: '#f1f5f9' } },
+                y: { grid: { display: false }, ticks: { font: { size: 10 } } }
+            }
+        }
+    });
+
+    // 6. Kategori DMS
     new Chart(document.getElementById('dmsCategoryChart'), {
         type: 'doughnut',
         data: {
             labels: dmsCatLabels,
             datasets: [{
                 data: dmsCatData,
-                backgroundColor: dmsColors,
+                backgroundColor: ['#f97316', '#3b82f6', '#64748b', '#10b981', '#eab308'],
                 borderWidth: 2,
                 borderColor: '#ffffff'
             }]
@@ -546,21 +896,21 @@
         options: {
             responsive: true,
             maintainAspectRatio: false,
+            cutout: '60%',
             plugins: {
-                legend: { position: 'bottom', labels: { boxWidth: 12, font: { size: 11 } } }
-            },
-            cutout: '65%'
+                legend: { position: 'bottom', labels: { boxWidth: 11, font: { size: 10 }, padding: 8 } }
+            }
         }
     });
 
-    // 5. Chart Kesehatan Status Inventaris Keseluruhan (IT + GA + DMS)
-    new Chart(document.getElementById('healthStatusChart'), {
-        type: 'pie',
+    // 7. Kategori Warehouse
+    new Chart(document.getElementById('whCategoryChart'), {
+        type: 'doughnut',
         data: {
-            labels: ['In Use / OK', 'Available / OFF', 'Maintenance / Repair', 'Damaged / NG'],
+            labels: whCatLabels,
             datasets: [{
-                data: [totalInUse, totalAvailable, totalRepair, totalDamaged],
-                backgroundColor: ['#10b981', '#06b6d4', '#f59e0b', '#ef4444'],
+                data: whCatData,
+                backgroundColor: ['#8b5cf6', '#06b6d4', '#f59e0b', '#10b981', '#64748b'],
                 borderWidth: 2,
                 borderColor: '#ffffff'
             }]
@@ -568,8 +918,53 @@
         options: {
             responsive: true,
             maintainAspectRatio: false,
+            cutout: '60%',
             plugins: {
-                legend: { position: 'bottom', labels: { boxWidth: 12, font: { size: 11 } } }
+                legend: { position: 'bottom', labels: { boxWidth: 11, font: { size: 10 }, padding: 8 } }
+            }
+        }
+    });
+
+    // 8. Kategori QC
+    new Chart(document.getElementById('qcCategoryChart'), {
+        type: 'doughnut',
+        data: {
+            labels: qcCatLabels,
+            datasets: [{
+                data: qcCatData,
+                backgroundColor: ['#f43f5e', '#3b82f6', '#f97316', '#10b981', '#8b5cf6'],
+                borderWidth: 2,
+                borderColor: '#ffffff'
+            }]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            cutout: '60%',
+            plugins: {
+                legend: { position: 'right', labels: { boxWidth: 11, font: { size: 10 }, padding: 10 } }
+            }
+        }
+    });
+
+    // 9. Kategori Injection
+    new Chart(document.getElementById('injCategoryChart'), {
+        type: 'doughnut',
+        data: {
+            labels: injCatLabels,
+            datasets: [{
+                data: injCatData,
+                backgroundColor: ['#0d9488', '#2563eb', '#f59e0b', '#6366f1', '#ec4899', '#64748b'],
+                borderWidth: 2,
+                borderColor: '#ffffff'
+            }]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            cutout: '60%',
+            plugins: {
+                legend: { position: 'right', labels: { boxWidth: 11, font: { size: 10 }, padding: 10 } }
             }
         }
     });

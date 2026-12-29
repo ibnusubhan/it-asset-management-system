@@ -1,152 +1,148 @@
 {% extends 'base.html' %}
 
 {% block content %}
-<div class="container-fluid py-3">
-    <!-- HEADER -->
-    <div class="mb-4">
-        <h2 class="fw-bold fs-3 text-dark">⚙️ Manajemen Akun Pengguna</h2>
-        <p class="text-muted mb-0">Kelola daftar pengguna aplikasi dan pembagian hak akses (Role).</p>
-    </div>
-
-    <div class="row g-4">
-        <!-- FORM TAMBAH USER BARU -->
-        <div class="col-12 col-md-4">
-            <div class="card border-0 shadow-sm rounded-3">
-                <div class="card-header bg-white py-3 border-bottom">
-                    <h6 class="fw-bold mb-0 text-dark">+ Tambah User Baru</h6>
-                </div>
-                <div class="card-body p-3">
-                    <form method="POST" action="/users/add">
-                        <div class="mb-3">
-                            <label class="form-label small fw-bold text-dark">Username</label>
-                            <input type="text" name="username" class="form-control" placeholder="Ketik username..." required>
-                        </div>
-                        <div class="mb-3">
-                            <label class="form-label small fw-bold text-dark">Password</label>
-                            <input type="password" name="password" class="form-control" placeholder="••••••••" required>
-                        </div>
-                        <div class="mb-3">
-                            <label class="form-label small fw-bold text-dark">Role Access</label>
-                            <select name="role" class="form-select" required>
-                                <option value="IT">IT (Aset IT & Analytics)</option>
-                                <option value="GA">GA (General Assets)</option>
-                                <option value="DMS">DMS (Asset DMS)</option>
-                                <option value="WH">WH (Asset Warehouse)</option>
-                                <option value="Admin">Admin (Akses Penuh)</option>
-                                <option value="User">User / Read-Only</option>
-                            </select>
-                        </div>
-                        <button type="submit" class="btn btn-primary w-100 fw-bold">🚀 Simpan User</button>
-                    </form>
-                </div>
-            </div>
-        </div>
-
-        <!-- DAFTAR PENGGUNA TERDAFTAR -->
-        <div class="col-12 col-md-8">
-            <div class="card border-0 shadow-sm rounded-3">
-                <div class="card-header bg-white py-3 border-bottom">
-                    <h6 class="fw-bold mb-0 text-dark">👥 Daftar Pengguna Terdaftar</h6>
-                </div>
-                <div class="card-body p-0">
-                    <div class="table-responsive">
-                        <table class="table table-hover align-middle mb-0">
-                            <thead class="table-light">
-                                <tr>
-                                    <th class="ps-3">ID</th>
-                                    <th>Username</th>
-                                    <th>Role</th>
-                                    <th class="text-center">Aksi</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                {% for user in users %}
-                                <tr>
-                                    <td class="ps-3 text-muted fw-bold">{{ user.id }}</td>
-                                    <td class="fw-bold text-dark">👤 {{ user.username }}</td>
-                                    <td>
-                                        {% if user.role == 'Admin' %}
-                                            <span class="badge bg-danger">Admin</span>
-                                        {% elif user.role == 'IT' %}
-                                            <span class="badge bg-primary">IT</span>
-                                        {% elif user.role == 'GA' %}
-                                            <span class="badge bg-success">GA</span>
-                                        {% elif user.role == 'DMS' %}
-                                            <span class="badge text-white" style="background-color: #e67e22;">DMS</span>
-                                        {% elif user.role == 'WH' %}
-                                            <span class="badge text-white" style="background-color: #6b21a8;">WH</span>
-                                        {% else %}
-                                            <span class="badge bg-secondary">{{ user.role }}</span>
-                                        {% endif %}
-                                    </td>
-                                    <td class="text-center">
-                                        {% if user.username.lower() == 'admin' or user.id == 1 %}
-                                            <span class="badge bg-secondary px-3 py-2">Akun Aktif (Super Admin)</span>
-                                        {% else %}
-                                            <div class="d-inline-flex gap-1">
-                                                <!-- TOMBOL EDIT ROLE -->
-                                                <button type="button" class="btn btn-sm btn-outline-warning text-dark fw-bold" data-bs-toggle="modal" data-bs-target="#editUserModal{{ user.id }}">
-                                                    ✏️ Edit Role
-                                                </button>
-                                                <!-- TOMBOL HAPUS -->
-                                                <a href="/users/delete/{{ user.id }}" class="btn btn-sm btn-outline-danger" onclick="return confirm('Hapus user {{ user.username }}?')">Hapus</a>
-                                            </div>
-                                        {% endif %}
-                                    </td>
-                                </tr>
-                                {% endfor %}
-                            </tbody>
-                        </table>
-                    </div>
-                </div>
-            </div>
-        </div>
-    </div>
+<div class="mb-4">
+    <h3 class="fw-bold mb-0">⚙️ Manajemen Akun Pengguna</h3>
+    <small class="text-muted">Kelola daftar pengguna aplikasi dan pembagian hak akses departemen (IT, GA, DMS, WH, QC, INJ & Auditor).</small>
 </div>
 
-<!-- MODAL POP-UP EDIT ROLE USER -->
-{% for user in users %}
-{% if not (user.username.lower() == 'admin' or user.id == 1) %}
-<div class="modal fade" id="editUserModal{{ user.id }}" tabindex="-1" aria-hidden="true">
-    <div class="modal-dialog modal-dialog-centered">
-        <div class="modal-content border-0 shadow">
-            <div class="modal-header bg-warning text-dark py-3">
-                <h5 class="modal-title fw-bold">✏️ Edit Role User: {{ user.username }}</h5>
-                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+<div class="row g-4">
+    <!-- FORM TAMBAH USER BARU -->
+    <div class="col-md-4">
+        <div class="card border-0 shadow-sm rounded-3">
+            <div class="card-header bg-white py-3 border-bottom">
+                <h6 class="fw-bold mb-0">+ Tambah User Baru</h6>
             </div>
-            <form method="POST" action="/users/edit/{{ user.id }}">
-                <div class="modal-body p-4">
+            <div class="card-body">
+                <form method="POST" action="/users/add">
                     <div class="mb-3">
-                        <label class="form-label small fw-bold text-dark">Username</label>
-                        <input type="text" class="form-control bg-light" value="{{ user.username }}" readonly disabled>
-                        <small class="text-muted">Username tidak dapat diubah.</small>
+                        <label class="form-label small fw-bold">Username</label>
+                        <input type="text" name="username" class="form-control" placeholder="Masukkan username..." required autocomplete="off">
                     </div>
-
                     <div class="mb-3">
-                        <label class="form-label small fw-bold text-dark">Role Access Baru</label>
+                        <label class="form-label small fw-bold">Password</label>
+                        <input type="password" name="password" class="form-control" placeholder="Masukkan password..." required autocomplete="new-password">
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label small fw-bold">Role Access</label>
                         <select name="role" class="form-select" required>
-                            <option value="IT" {% if user.role == 'IT' %}selected{% endif %}>IT (Aset IT & Analytics)</option>
-                            <option value="GA" {% if user.role == 'GA' %}selected{% endif %}>GA (General Assets)</option>
-                            <option value="DMS" {% if user.role == 'DMS' %}selected{% endif %}>DMS (Asset DMS)</option>
-                            <option value="WH" {% if user.role == 'WH' %}selected{% endif %}>WH (Asset Warehouse)</option>
-                            <option value="Admin" {% if user.role == 'Admin' %}selected{% endif %}>Admin (Akses Penuh)</option>
-                            <option value="User" {% if user.role == 'User' %}selected{% endif %}>User / Read-Only</option>
+                            <option value="IT">IT (Aset IT & Analytics)</option>
+                            <option value="GA">GA (General Affairs)</option>
+                            <option value="DMS">DMS (Produksi DMS)</option>
+                            <option value="WH">WH (Warehouse / Gudang)</option>
+                            <option value="QC">QC (Quality Control)</option>
+                            <option value="INJ">INJ (Injection Molding)</option>
+                            <option value="Auditor">Auditor (Stock Opname QR)</option>
+                            <option value="User">User (Lihat Saja / Read-Only)</option>
+                            <option value="Admin">Admin (Super Admin Full Akses)</option>
                         </select>
                     </div>
+                    <button type="submit" class="btn btn-primary w-100 fw-bold">
+                        🚀 Simpan User
+                    </button>
+                </form>
+            </div>
+        </div>
+    </div>
 
-                    <div class="mb-0">
-                        <label class="form-label small fw-bold text-dark">Reset Password (Opsional)</label>
-                        <input type="password" name="password" class="form-control" placeholder="Kosongkan jika tidak diubah">
-                    </div>
+    <!-- DAFTAR PENGGUNA TERDAFTAR -->
+    <div class="col-md-8">
+        <div class="card border-0 shadow-sm rounded-3">
+            <div class="card-header bg-white py-3 border-bottom d-flex justify-content-between align-items-center">
+                <h6 class="fw-bold mb-0">👥 Daftar Pengguna Terdaftar</h6>
+                <span class="badge bg-secondary">{{ users|length }} Akun</span>
+            </div>
+            <div class="card-body p-0">
+                <div class="table-responsive">
+                    <table class="table table-hover align-middle mb-0 small">
+                        <thead class="table-light">
+                            <tr>
+                                <th class="ps-3">ID</th>
+                                <th>Username</th>
+                                <th>Role</th>
+                                <th class="text-center">Aksi</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for u in users %}
+                            <tr>
+                                <td class="ps-3 fw-bold">{{ u.id }}</td>
+                                <td class="fw-semibold">👤 {{ u.username }}</td>
+                                <td>
+                                    {% if u.role == 'Admin' %}
+                                        <span class="badge bg-danger">Admin</span>
+                                    {% elif u.role == 'IT' %}
+                                        <span class="badge bg-primary">IT</span>
+                                    {% elif u.role == 'GA' %}
+                                        <span class="badge bg-success">GA</span>
+                                    {% elif u.role == 'DMS' %}
+                                        <span class="badge" style="background-color: #e67e22;">DMS</span>
+                                    {% elif u.role == 'WH' %}
+                                        <span class="badge" style="background-color: #6f42c1;">WH</span>
+                                    {% elif u.role == 'QC' %}
+                                        <span class="badge bg-danger">QC</span>
+                                    {% elif u.role == 'INJ' %}
+                                        <span class="badge" style="background-color: #0f766e;">INJ</span>
+                                    {% elif u.role == 'Auditor' %}
+                                        <span class="badge" style="background-color: #0d9488;">Auditor</span>
+                                    {% else %}
+                                        <span class="badge bg-secondary">{{ u.role }}</span>
+                                    {% endif %}
+                                </td>
+                                <td class="text-center text-nowrap">
+                                    {% if u.username == 'admin' or u.id == current_user.id %}
+                                        <span class="badge bg-secondary px-3 py-2">Akun Aktif (Super Admin)</span>
+                                    {% else %}
+                                        <button type="button" class="btn btn-outline-warning btn-sm fw-bold"
+                                                data-bs-toggle="modal" data-bs-target="#editRoleModal{{ u.id }}">
+                                            ✏️ Edit Role
+                                        </button>
+                                        <a href="/users/delete/{{ u.id }}"
+                                           onclick="return confirm('Yakin ingin menghapus akun {{ u.username }}?')"
+                                           class="btn btn-outline-danger btn-sm">
+                                            Hapus
+                                        </a>
+                                    {% endif %}
+                                </td>
+                            </tr>
+
+                            <!-- MODAL EDIT ROLE PER USER -->
+                            <div class="modal fade" id="editRoleModal{{ u.id }}" tabindex="-1" aria-hidden="true">
+                                <div class="modal-dialog modal-dialog-centered modal-sm">
+                                    <div class="modal-content">
+                                        <form method="POST" action="/users/edit/{{ u.id }}">
+                                            <div class="modal-header">
+                                                <h6 class="modal-title fw-bold">Ubah Role: {{ u.username }}</h6>
+                                                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                                            </div>
+                                            <div class="modal-body">
+                                                <label class="form-label small fw-bold">Pilih Hak Akses Baru</label>
+                                                <select name="role" class="form-select form-select-sm" required>
+                                                    <option value="IT" {% if u.role == 'IT' %}selected{% endif %}>IT (Aset IT & Analytics)</option>
+                                                    <option value="GA" {% if u.role == 'GA' %}selected{% endif %}>GA (General Affairs)</option>
+                                                    <option value="DMS" {% if u.role == 'DMS' %}selected{% endif %}>DMS (Produksi DMS)</option>
+                                                    <option value="WH" {% if u.role == 'WH' %}selected{% endif %}>WH (Warehouse / Gudang)</option>
+                                                    <option value="QC" {% if u.role == 'QC' %}selected{% endif %}>QC (Quality Control)</option>
+                                                    <option value="INJ" {% if u.role == 'INJ' %}selected{% endif %}>INJ (Injection Molding)</option>
+                                                    <option value="Auditor" {% if u.role == 'Auditor' %}selected{% endif %}>Auditor (Stock Opname QR)</option>
+                                                    <option value="User" {% if u.role == 'User' %}selected{% endif %}>User (Read-Only)</option>
+                                                    <option value="Admin" {% if u.role == 'Admin' %}selected{% endif %}>Admin (Super Admin)</option>
+                                                </select>
+                                            </div>
+                                            <div class="modal-footer py-2">
+                                                <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Batal</button>
+                                                <button type="submit" class="btn btn-primary btn-sm fw-bold">Simpan Perubahan</button>
+                                            </div>
+                                        </form>
+                                    </div>
+                                </div>
+                            </div>
+                            {% endfor %}
+                        </tbody>
+                    </table>
                 </div>
-                <div class="modal-footer bg-light py-2">
-                    <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Batal</button>
-                    <button type="submit" class="btn btn-warning btn-sm fw-bold">💾 Simpan Perubahan</button>
-                </div>
-            </form>
+            </div>
         </div>
     </div>
 </div>
-{% endif %}
-{% endfor %}
 {% endblock %}

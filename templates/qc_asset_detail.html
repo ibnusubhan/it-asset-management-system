@@ -86,13 +86,14 @@
                 <tr>
                     <td class="label-key">Nama Asset</td>
                     <td>: {{ asset.name }}</td>
-                    <td rowspan="5" class="qr-col">
+                    <td rowspan="6" class="qr-col">
                         <img src="data:image/png;base64,{{ qr_code }}" style="width: 19mm; height: 19mm;">
                         <div style="font-size: 6pt; font-weight: bold;">{{ asset.asset_tag }}</div>
                     </td>
                 </tr>
                 <tr><td class="label-key">Maker</td><td>: {{ asset.maker or '-' }}</td></tr>
                 <tr><td class="label-key">Serial No</td><td>: {{ asset.serial_number or '-' }}</td></tr>
+                <tr><td class="label-key">Lokasi</td><td>: {{ asset.location or '-' }}</td></tr>
                 <tr><td class="label-key">No Asset</td><td>: {{ asset.asset_tag }}</td></tr>
                 <tr><td class="label-key">Update</td><td>: {{ current_update_date }}</td></tr>
             </table>
@@ -115,16 +116,24 @@
                 <tr><td class="text-muted">Lokasi / PIC</td><td>: {{ asset.location or '-' }}</td></tr>
                 <tr><td class="text-muted">Tanggal Beli</td><td>: {{ asset.purchase_date or '-' }}</td></tr>
                 <tr>
-    <td class="text-muted">Nilai / Amount</td>
-    <td class="fw-bold">
-        : {{ "Rp {:,.0f}".format(asset.amount).replace(',', '.') if asset.amount and asset.amount > 0 else '-' }}
-    </td>
-</tr>
+                    <td class="text-muted">Nilai / Amount</td>
+                    <td class="fw-bold">
+                        : {{ "Rp {:,.0f}".format(asset.amount).replace(',', '.') if asset.amount and asset.amount > 0 else '-' }}
+                    </td>
+                </tr>
                 <tr><td class="text-muted">Status</td><td>: <span class="badge bg-{{ 'success' if asset.status == 'OK' else 'danger' }}">{{ asset.status }}</span></td></tr>
                 <tr><td class="text-muted">Remark / Kalibrasi</td><td>: {{ asset.notes or '-' }}</td></tr>
             </table>
         </div>
     </div>
+
+    <!-- PANEL QUICK AUDIT (MUNCUL OTOMATIS UNTUK AUDITOR & ADMIN) -->
+    <div class="mx-auto mt-3 no-print" style="max-width: 600px;">
+        {% set audit_domain = 'QC' %}
+        {% include '_quick_audit.html' %}
+    </div>
 </div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
 </body>
 </html>

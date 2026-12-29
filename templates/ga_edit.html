@@ -3,24 +3,60 @@
 {% block content %}
 <div class="container py-3">
     <div class="card shadow-sm border-0">
-        <div class="card-header bg-primary text-white py-3">
+        <div class="card-header bg-primary text-white py-3 d-flex justify-content-between align-items-center">
             <h5 class="mb-0 fw-bold">✏️ Edit Aset GA: {{ asset.asset_tag }}</h5>
+            <a href="{{ url_for('asset_detail_ga', id=asset.id) }}" class="btn btn-light btn-sm fw-semibold">← Kembali ke Detail</a>
         </div>
         <div class="card-body p-4">
             <form action="{{ url_for('edit_asset_ga', id=asset.id) }}" method="POST">
                 <div class="row g-3">
-                    <div class="col-md-6">
+                    <div class="col-md-4">
                         <label class="form-label fw-semibold">Tag Aset *</label>
                         <input type="text" name="asset_tag" class="form-control" value="{{ asset.asset_tag }}" required>
                     </div>
-                    <div class="col-md-6">
+                    <div class="col-md-4">
                         <label class="form-label fw-semibold">Nama Barang *</label>
                         <input type="text" name="name" class="form-control" value="{{ asset.name }}" required>
                     </div>
                     <div class="col-md-4">
                         <label class="form-label fw-semibold">Kategori *</label>
-                        <input type="text" name="category" class="form-control" value="{{ asset.category }}" required>
+                        <select name="category" id="categorySelect" class="form-select" required onchange="toggleCustomCategory(this)">
+                            <option value="">-- Pilih Kategori --</option>
+                            {% for cat in categories %}
+                            <option value="{{ cat }}" {% if asset.category == cat %}selected{% endif %}>{{ cat }}</option>
+                            {% endfor %}
+                            {% if asset.category and asset.category not in categories %}
+                            <option value="{{ asset.category }}" selected>{{ asset.category }}</option>
+                            {% endif %}
+                            <option value="__NEW__">+ Tambah Kategori Baru...</option>
+                        </select>
+                        <input type="text" name="custom_category" id="customCategoryInput" 
+                               class="form-control mt-2 d-none" placeholder="Ketik nama kategori baru...">
                     </div>
+
+                    <div class="col-md-4">
+                        <label class="form-label fw-semibold">Merk / Spesifikasi</label>
+                        <input type="text" name="brand" class="form-control" 
+                               placeholder="Contoh: Aqua 43 Inch"
+                               value="{{ asset['brand'] or '' }}">
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label fw-semibold">Serial Number (S/N)</label>
+                        <input type="text" name="serial_number" class="form-control" 
+                               placeholder="Opsional"
+                               value="{{ asset['serial_number'] or '' }}">
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label fw-semibold">Kondisi Fisik</label>
+                        {% set cur_cond = asset['condition'] or 'Baik' %}
+                        <select name="condition" class="form-select">
+                            <option value="Baik" {% if cur_cond == 'Baik' %}selected{% endif %}>Baik</option>
+                            <option value="Cukup Baik" {% if cur_cond == 'Cukup Baik' %}selected{% endif %}>Cukup Baik</option>
+                            <option value="Perlu Servis" {% if cur_cond == 'Perlu Servis' %}selected{% endif %}>Perlu Servis</option>
+                            <option value="Rusak" {% if cur_cond == 'Rusak' %}selected{% endif %}>Rusak</option>
+                        </select>
+                    </div>
+
                     <div class="col-md-4">
                         <label class="form-label fw-semibold">Lokasi / Area</label>
                         <input type="text" name="location" class="form-control" value="{{ asset.location or '' }}">
@@ -34,10 +70,15 @@
                             <option value="Damaged" {% if asset.status in ['Damaged', 'Broken', 'Rusak'] %}selected{% endif %}>Damaged / Rusak</option>
                         </select>
                     </div>
+                    <div class="col-md-4">
+                        <label class="form-label fw-semibold">Date Purch (Tanggal Beli)</label>
+                        <input type="date" name="purchase_date" class="form-control" value="{{ asset.purchase_date or '' }}">
+                    </div>
+
                     <div class="col-md-6">
-                        <label class="form-label fw-semibold">Pemegang / Pengguna</label>
+                        <label class="form-label fw-semibold">PIC / Pengguna</label>
                         <select name="user_id" class="form-select">
-                            <option value="">-- Tidak Ada / Stok --</option>
+                            <option value="">-- Tidak Ada / General Area --</option>
                             {% for emp in employees %}
                             <option value="{{ emp.id }}" {% if asset.current_user_id == emp.id %}selected{% endif %}>
                                 {{ emp.full_name }} ({{ emp.department or 'HRD' }})
@@ -46,7 +87,7 @@
                         </select>
                     </div>
                     <div class="col-md-6">
-                        <label class="form-label fw-semibold">Catatan</label>
+                        <label class="form-label fw-semibold">Remark / Catatan</label>
                         <input type="text" name="notes" class="form-control" value="{{ asset.notes or '' }}">
                     </div>
                 </div>
@@ -59,12 +100,27 @@
                         🗑️ Hapus Aset
                     </a>
                     <div>
-                        <a href="{{ url_for('index_ga') }}" class="btn btn-secondary me-2">Batal</a>
-                        <button type="submit" class="btn btn-warning fw-bold">Update Aset GA</button>
+                        <a href="{{ url_for('asset_detail_ga', id=asset.id) }}" class="btn btn-secondary me-2">Batal</a>
+                        <button type="submit" class="btn btn-warning fw-bold">💾 Update Aset GA</button>
                     </div>
                 </div>
             </form>
         </div>
     </div>
 </div>
+
+<script>
+function toggleCustomCategory(selectEl) {
+    const customInput = document.getElementById('customCategoryInput');
+    if (selectEl.value === '__NEW__') {
+        customInput.classList.remove('d-none');
+        customInput.required = true;
+        customInput.focus();
+    } else {
+        customInput.classList.add('d-none');
+        customInput.required = false;
+        customInput.value = '';
+    }
+}
+</script>
 {% endblock %}

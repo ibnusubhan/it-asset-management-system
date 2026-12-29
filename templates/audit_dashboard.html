@@ -1,0 +1,365 @@
+{% extends "base.html" %}
+
+{% block content %}
+<style>
+    .audit-card {
+        border: 0;
+        border-radius: 14px;
+        box-shadow: 0 2px 10px rgba(0, 0, 0, 0.05);
+    }
+    .prog-card {
+        border: 1px solid #e9ecef;
+        border-radius: 12px;
+        background: #fff;
+        transition: transform 0.15s ease;
+    }
+    .prog-card:hover {
+        transform: translateY(-2px);
+    }
+</style>
+
+<!-- HEADER DASHBOARD AUDIT -->
+<div class="d-flex flex-column flex-xl-row justify-content-between align-items-xl-center gap-3 mb-4">
+    <div>
+        <h3 class="fw-bold text-dark mb-1">📋 Stock Opname & Audit Fisik Aset</h3>
+        <p class="text-muted small mb-0">
+            Monitoring progres audit lapangan berbasis QR Scan lintas <strong>6 Departemen</strong> · Periode: <strong>{{ selected_period }}</strong>
+        </p>
+    </div>
+    <div class="d-flex flex-wrap align-items-center gap-2">
+        <button type="button" class="btn btn-dark btn-sm fw-bold px-3 py-2 shadow-sm" data-bs-toggle="modal" data-bs-target="#dashScannerModal" onclick="startDashScanner()">
+            <i class="bi bi-qr-code-scan me-1"></i> Scan QR Aset
+        </button>
+        <a href="/audit/export/excel?period={{ selected_period }}" class="btn btn-success btn-sm fw-bold px-3 py-2 shadow-sm">
+            <i class="bi bi-file-earmark-excel-fill me-1"></i> Export Laporan Audit (Excel)
+        </a>
+        {% if current_user.role == 'Admin' %}
+        <form action="{{ url_for('reset_audit_period') }}" method="POST" class="d-inline"
+              data-confirm="Reset semua hasil scan audit periode {{ selected_period }}{{ ' khusus divisi ' + domain_filter if domain_filter else '' }}? Data master aset tidak akan terhapus."
+              onsubmit="return confirm(this.dataset.confirm);">
+            <input type="hidden" name="period" value="{{ selected_period }}">
+            <input type="hidden" name="domain" value="{{ domain_filter }}">
+            <button type="submit" class="btn btn-danger btn-sm fw-bold px-3 py-2 shadow-sm" {% if total_scanned_all == 0 %}disabled{% endif %}>
+                <i class="bi bi-arrow-counterclockwise me-1"></i> Reset Hasil Scan{{ ' (' + domain_filter + ')' if domain_filter else '' }}
+            </button>
+        </form>
+        {% endif %}
+    </div>
+</div>
+
+<!-- FILTER PERIODE & PENCARIAN -->
+<div class="card audit-card mb-4">
+    <div class="card-body p-3">
+        <form method="GET" action="/audit" class="row g-2 align-items-end">
+            <div class="col-6 col-md-2">
+                <label class="form-label small fw-bold text-muted mb-1">Periode Audit</label>
+                <select name="period" class="form-select form-select-sm" onchange="this.form.submit()">
+                    {% for p in periods %}
+                    <option value="{{ p }}" {% if p == selected_period %}selected{% endif %}>{{ p }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="col-6 col-md-2">
+                <label class="form-label small fw-bold text-muted mb-1">Departemen</label>
+                <select name="domain" class="form-select form-select-sm">
+                    <option value="">Semua (6 Divisi)</option>
+                    <option value="IT" {% if domain_filter == 'IT' %}selected{% endif %}>IT</option>
+                    <option value="GA" {% if domain_filter == 'GA' %}selected{% endif %}>General Asset (GA)</option>
+                    <option value="DMS" {% if domain_filter == 'DMS' %}selected{% endif %}>DMS</option>
+                    <option value="WH" {% if domain_filter == 'WH' %}selected{% endif %}>Warehouse (W/H)</option>
+                    <option value="QC" {% if domain_filter == 'QC' %}selected{% endif %}>Quality Control (QC)</option>
+                    <option value="INJ" {% if domain_filter == 'INJ' %}selected{% endif %}>Injection (INJ)</option>
+                </select>
+            </div>
+            <div class="col-6 col-md-2">
+                <label class="form-label small fw-bold text-muted mb-1">Hasil Audit</label>
+                <select name="result" class="form-select form-select-sm">
+                    <option value="">Semua Status</option>
+                    <option value="Used" {% if result_filter == 'Used' %}selected{% endif %}>✅ Used (Layak)</option>
+                    <option value="Available" {% if result_filter == 'Available' %}selected{% endif %}>📦 Available (Stok)</option>
+                    <option value="Disposal" {% if result_filter == 'Disposal' %}selected{% endif %}>🗑️ Disposal (Afkir)</option>
+                </select>
+            </div>
+            <div class="col-6 col-md-4">
+                <label class="form-label small fw-bold text-muted mb-1">Cari Tag / Nama Barang / Lokasi</label>
+                <input type="text" name="search" class="form-control form-control-sm" value="{{ search }}" placeholder="Ketik kata kunci...">
+            </div>
+            <div class="col-12 col-md-2 d-flex gap-1">
+                <button type="submit" class="btn btn-primary btn-sm fw-bold flex-grow-1">Filter</button>
+                <a href="/audit?period={{ selected_period }}" class="btn btn-outline-secondary btn-sm">Reset</a>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- RINGKASAN METRIK AUDIT -->
+<div class="row g-3 mb-4">
+    <div class="col-6 col-lg-3">
+        <div class="card audit-card text-white h-100" style="background: linear-gradient(135deg, #0f172a, #334155);">
+            <div class="card-body p-3">
+                <div class="text-uppercase fw-bold opacity-75" style="font-size: 11px;">Progres Keseluruhan</div>
+                <div class="fs-3 fw-bold my-1">{{ overall_pct }}%</div>
+                <div class="progress bg-white bg-opacity-25 mb-2" style="height: 6px;">
+                    <div class="progress-bar bg-info js-progress" data-width="{{ overall_pct }}"></div>
+                </div>
+                <small class="opacity-75">{{ total_scanned_all }} / {{ total_master_all }} Aset Ter-scan</small>
+            </div>
+        </div>
+    </div>
+    <div class="col-6 col-lg-3">
+        <div class="card audit-card text-white h-100" style="background: linear-gradient(135deg, #047857, #10b981);">
+            <div class="card-body p-3">
+                <div class="text-uppercase fw-bold opacity-75" style="font-size: 11px;">✅ Used (Layak Dipakai)</div>
+                <div class="fs-3 fw-bold my-1">{{ used_cnt }} <span class="fs-6 fw-normal">Unit</span></div>
+                <small class="opacity-75">Terverifikasi aktif di lokasi</small>
+            </div>
+        </div>
+    </div>
+    <div class="col-6 col-lg-3">
+        <div class="card audit-card text-white h-100" style="background: linear-gradient(135deg, #1d4ed8, #3b82f6);">
+            <div class="card-body p-3">
+                <div class="text-uppercase fw-bold opacity-75" style="font-size: 11px;">📦 Available (Stok)</div>
+                <div class="fs-3 fw-bold my-1">{{ avail_cnt }} <span class="fs-6 fw-normal">Unit</span></div>
+                <small class="opacity-75">Kondisi baik / cadangan gudang</small>
+            </div>
+        </div>
+    </div>
+    <div class="col-6 col-lg-3">
+        <div class="card audit-card text-white h-100" style="background: linear-gradient(135deg, #be123c, #ef4444);">
+            <div class="card-body p-3">
+                <div class="text-uppercase fw-bold opacity-75" style="font-size: 11px;">🗑️ Disposal (Afkir)</div>
+                <div class="fs-3 fw-bold my-1">{{ disp_cnt }} <span class="fs-6 fw-normal">Unit</span></div>
+                <small class="opacity-75">Rusak berat / usulan disposal</small>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- PROGRES PER DEPARTEMEN (6 DIVISI) -->
+<div class="row g-2 mb-4">
+    {% for dp in dept_progress %}
+    <div class="col-6 col-md-4 col-xl-2">
+        <div class="prog-card p-3 h-100 shadow-sm">
+            <div class="d-flex justify-content-between align-items-center mb-1">
+                <span class="fw-bold small text-dark">{{ dp.domain }}</span>
+                <span class="badge bg-light text-dark border" style="font-size: 10px;">{{ dp.pct }}%</span>
+            </div>
+            <div class="text-muted text-truncate mb-2" style="font-size: 11px;">{{ dp.label }}</div>
+            <div class="progress mb-2" style="height: 6px;">
+                <div class="progress-bar js-progress {% if dp.pct >= 100 %}bg-success{% elif dp.pct >= 50 %}bg-primary{% else %}bg-warning{% endif %}" data-width="{{ dp.pct }}"></div>
+            </div>
+            <div class="d-flex justify-content-between" style="font-size: 11px;">
+                <span class="text-success fw-semibold">Scan: {{ dp.scanned }}</span>
+                <span class="text-muted">Sisa: {{ dp.remaining }}</span>
+            </div>
+        </div>
+    </div>
+    {% endfor %}
+</div>
+
+<!-- TAB NAVIGASI: HASIL TER-SCAN VS BELUM TER-SCAN -->
+<div class="card audit-card">
+    <div class="card-header bg-white pt-3 pb-0 border-bottom">
+        <ul class="nav nav-tabs card-header-tabs" role="tablist">
+            <li class="nav-item">
+                <button class="nav-link active fw-bold" data-bs-toggle="tab" data-bs-target="#tabScanned" type="button">
+                    ✅ Sudah Diaudit ({{ audit_records|length }})
+                </button>
+            </li>
+            <li class="nav-item">
+                <button class="nav-link fw-bold text-danger" data-bs-toggle="tab" data-bs-target="#tabUnscanned" type="button">
+                    ⏳ Belum Ter-scan ({{ unscanned_assets|length }})
+                </button>
+            </li>
+        </ul>
+    </div>
+
+    <div class="card-body p-0">
+        <div class="tab-content">
+            <!-- TAB 1: SUDAH DIAUDIT -->
+            <div class="tab-pane fade show active" id="tabScanned">
+                <div class="table-responsive">
+                    <table class="table table-hover align-middle mb-0" style="font-size: 13px;">
+                        <thead class="table-light">
+                            <tr>
+                                <th class="ps-3">Divisi</th>
+                                <th>Tag Aset</th>
+                                <th>Nama Barang</th>
+                                <th>Hasil Audit</th>
+                                <th>Lokasi Aktual</th>
+                                <th>Catatan Temuan</th>
+                                <th>Auditor</th>
+                                <th>Waktu Scan</th>
+                                <th class="text-end pe-3">Aksi</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for row in audit_records %}
+                            <tr>
+                                <td class="ps-3"><span class="badge bg-secondary">{{ row.domain }}</span></td>
+                                <td class="fw-bold text-primary">{{ row.asset_tag }}</td>
+                                <td>{{ row.asset_name }}</td>
+                                <td>
+                                    {% if row.audit_result == 'Used' %}
+                                        <span class="badge bg-success">✅ Used</span>
+                                    {% elif row.audit_result == 'Available' %}
+                                        <span class="badge bg-primary">📦 Available</span>
+                                    {% else %}
+                                        <span class="badge bg-danger">🗑️ Disposal</span>
+                                    {% endif %}
+                                </td>
+                                <td>{{ row.location_checked or '-' }}</td>
+                                <td class="text-muted">{{ row.notes or '-' }}</td>
+                                <td><span class="fw-semibold">{{ row.auditor_name }}</span></td>
+                                <td class="text-muted small">{{ row.audited_at }}</td>
+                                <td class="text-end pe-3 text-nowrap">
+                                    {% if row.domain == 'IT' %}
+                                        <a href="/asset/{{ row.asset_id }}" class="btn btn-outline-dark btn-sm py-0 px-2">Cek Ulang</a>
+                                    {% elif row.domain == 'GA' %}
+                                        <a href="/ga/asset/{{ row.asset_id }}" class="btn btn-outline-dark btn-sm py-0 px-2">Cek Ulang</a>
+                                    {% elif row.domain == 'DMS' %}
+                                        <a href="/dms/asset/{{ row.asset_id }}" class="btn btn-outline-dark btn-sm py-0 px-2">Cek Ulang</a>
+                                    {% elif row.domain == 'WH' %}
+                                        <a href="/wh/asset/{{ row.asset_id }}" class="btn btn-outline-dark btn-sm py-0 px-2">Cek Ulang</a>
+                                    {% elif row.domain == 'QC' %}
+                                        <a href="/qc/asset/{{ row.asset_id }}" class="btn btn-outline-dark btn-sm py-0 px-2">Cek Ulang</a>
+                                    {% elif row.domain == 'INJ' %}
+                                        <a href="/injection/asset/{{ row.asset_id }}" class="btn btn-outline-dark btn-sm py-0 px-2">Cek Ulang</a>
+                                    {% endif %}
+
+                                    {% if current_user.role == 'Admin' %}
+                                    <form action="{{ url_for('delete_audit_record', log_id=row.id) }}" method="POST" class="d-inline ms-1"
+                                          data-confirm="Hapus hasil scan untuk {{ row.asset_tag }}?"
+                                          onsubmit="return confirm(this.dataset.confirm);">
+                                        <input type="hidden" name="period" value="{{ selected_period }}">
+                                        <input type="hidden" name="domain" value="{{ domain_filter }}">
+                                        <button type="submit" class="btn btn-outline-danger btn-sm py-0 px-2" title="Hapus Scan Ini">🗑️</button>
+                                    </form>
+                                    {% endif %}
+                                </td>
+                            </tr>
+                            {% else %}
+                            <tr>
+                                <td colspan="9" class="text-center text-muted py-5">
+                                    Belum ada aset yang di-scan pada periode <strong>{{ selected_period }}</strong>. Silakan mulai scan stiker QR di lapangan!
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- TAB 2: BELUM TER-SCAN -->
+            <div class="tab-pane fade" id="tabUnscanned">
+                <div class="table-responsive">
+                    <table class="table table-hover align-middle mb-0" style="font-size: 13px;">
+                        <thead class="table-light">
+                            <tr>
+                                <th class="ps-3">Divisi</th>
+                                <th>Tag Aset</th>
+                                <th>Nama Barang</th>
+                                <th>Lokasi Terdaftar</th>
+                                <th>Status Master</th>
+                                <th class="text-end pe-3">Aksi Cepat</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for item in unscanned_assets %}
+                            <tr>
+                                <td class="ps-3"><span class="badge bg-dark">{{ item.domain }}</span></td>
+                                <td class="fw-bold">{{ item.asset_tag }}</td>
+                                <td>{{ item.name }}</td>
+                                <td>{{ item.location }}</td>
+                                <td><span class="badge bg-light text-dark border">{{ item.status }}</span></td>
+                                <td class="text-end pe-3">
+                                    <a href="{{ item.scan_url }}" class="btn btn-outline-primary btn-sm py-0 px-2 fw-semibold">
+                                        Input Audit »
+                                    </a>
+                                </td>
+                            </tr>
+                            {% else %}
+                            <tr>
+                                <td colspan="6" class="text-center text-success fw-bold py-5">
+                                    🎉 Luar biasa! Seluruh aset sudah selesai ter-scan pada periode ini.
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- MODAL CAMERA QR SCANNER -->
+<div class="modal fade" id="dashScannerModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border-0 shadow">
+            <div class="modal-header bg-dark text-white">
+                <h6 class="modal-title fw-bold">📷 Scan Stiker QR Aset</h6>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" onclick="stopDashScanner()"></button>
+            </div>
+            <div class="modal-body text-center p-3">
+                <div id="dash-qr-reader" style="width: 100%; border-radius: 10px; overflow: hidden;"></div>
+                <small class="text-muted d-block mt-2">Arahkan kamera HP ke label QR aset untuk membuka form audit.</small>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+<script>
+    document.querySelectorAll('.js-progress').forEach((bar) => {
+        bar.style.width = (bar.dataset.width || 0) + '%';
+    });
+
+    let dashQrCode = null;
+    function startDashScanner() {
+        setTimeout(() => {
+            if (!dashQrCode) {
+                dashQrCode = new Html5Qrcode("dash-qr-reader");
+            }
+            dashQrCode.start(
+                { facingMode: "environment" },
+                { fps: 10, qrbox: { width: 230, height: 230 } },
+                (decodedText) => {
+                    stopDashScanner();
+                    window.location.href = decodedText;
+                },
+                () => {}
+            ).catch(() => {
+                document.getElementById("dash-qr-reader").innerHTML =
+                    '<div class="alert alert-warning small mb-0">Kamera tidak dapat diakses via HTTP biasa. Gunakan aplikasi kamera bawaan HP untuk scan stiker QR, lalu buka tautannya.</div>';
+            });
+        }, 300);
+    }
+
+    function stopDashScanner() {
+        if (dashQrCode && dashQrCode.isScanning) {
+            dashQrCode.stop().catch(() => {});
+        }
+    }
+
+    document.addEventListener("DOMContentLoaded", () => {
+        const urlParams = new URLSearchParams(window.location.search);
+        const tabParam = urlParams.get("tab");
+        if (tabParam === "unscanned") {
+            const btnUnscanned = document.querySelector('[data-bs-target="#tabUnscanned"]');
+            if (btnUnscanned) new bootstrap.Tab(btnUnscanned).show();
+        } else if (tabParam === "scanned") {
+            const btnScanned = document.querySelector('[data-bs-target="#tabScanned"]');
+            if (btnScanned) new bootstrap.Tab(btnScanned).show();
+        }
+
+        if (urlParams.get("scan") === "1") {
+            const modalEl = document.getElementById("dashScannerModal");
+            if (modalEl) {
+                new bootstrap.Modal(modalEl).show();
+                startDashScanner();
+            }
+        }
+    });
+</script>
+{% endblock %}

@@ -213,5 +213,9 @@
             </div>
         </div>
     </div>
+
+    <!-- PANEL QUICK AUDIT (MUNCUL OTOMATIS UNTUK ROLE AUDITOR & ADMIN) -->
+    {% set audit_domain = 'WH' %}
+    {% include '_quick_audit.html' %}
 </div>
 {% endblock %}

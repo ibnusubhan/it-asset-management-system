@@ -1,0 +1,151 @@
+{% if current_user.is_authenticated and current_user.role in ['Auditor', 'Admin'] %}
+{% set prev_audit = get_asset_audit_info(audit_domain, asset.id) %}
+
+<div class="card border-0 border-top border-4 {{ 'border-success' if prev_audit else 'border-warning' }} shadow-sm mt-3 no-print" style="border-radius: 14px;">
+    <div class="card-header bg-white py-3 d-flex flex-wrap justify-content-between align-items-center gap-2">
+        <div>
+            <div class="d-flex align-items-center gap-2">
+                <h6 class="fw-bold text-dark mb-0">📋 Panel Stock Opname / Quick Audit</h6>
+                {% if prev_audit %}
+                    <span class="badge bg-success rounded-pill px-2 py-1">✅ SUDAH DIAUDIT</span>
+                {% else %}
+                    <span class="badge bg-warning text-dark rounded-pill px-2 py-1">⏳ BELUM DIAUDIT</span>
+                {% endif %}
+            </div>
+            <small class="text-muted">Periode: <strong>{{ current_update_date }}</strong> · Auditor: <strong>{{ current_user.username }}</strong></small>
+        </div>
+        <a href="/audit" class="btn btn-outline-secondary btn-sm fw-semibold">
+            📊 Rekap Audit
+        </a>
+    </div>
+
+    <div class="card-body p-3">
+        {% if prev_audit %}
+        <div class="alert alert-success py-2 px-3 mb-3 small border-0" style="background-color: #ecfdf5; color: #065f46;">
+            <div class="fw-bold mb-1">ℹ️ Aset ini sudah tercatat pada periode {{ prev_audit.audit_period }}:</div>
+            <div>
+                Hasil: <strong>{{ prev_audit.audit_result }}</strong> ·
+                Lokasi: <strong>{{ prev_audit.location_checked or '-' }}</strong> ·
+                Oleh: <strong>{{ prev_audit.auditor_name }}</strong> ({{ prev_audit.audited_at }})
+            </div>
+            {% if prev_audit.notes %}
+            <div class="mt-1 fst-italic">Catatan: "{{ prev_audit.notes }}"</div>
+            {% endif %}
+            <div class="mt-1 text-muted" style="font-size: 11px;">Jika ingin mengubah hasil audit, pilih status baru di bawah lalu klik Simpan.</div>
+        </div>
+        {% endif %}
+
+        <form action="/audit/submit" method="POST">
+            <input type="hidden" name="domain" value="{{ audit_domain }}">
+            <input type="hidden" name="asset_id" value="{{ asset.id }}">
+
+            <label class="form-label fw-bold small text-uppercase text-muted mb-2">1. Pilih Hasil Pengecekan Fisik:</label>
+            <div class="row g-2 mb-3">
+                <div class="col-4">
+                    <input type="radio" class="btn-check" name="audit_result" id="auditUsed" value="Used" autocomplete="off" required
+                           {% if prev_audit and prev_audit.audit_result == 'Used' %}checked{% endif %}>
+                    <label class="btn btn-outline-success w-100 py-3 fw-bold d-flex flex-column align-items-center" for="auditUsed">
+                        <span class="fs-4">✅</span>
+                        <span>USED</span>
+                        <small class="fw-normal" style="font-size: 10px;">Layak / Dipakai</small>
+                    </label>
+                </div>
+                <div class="col-4">
+                    <input type="radio" class="btn-check" name="audit_result" id="auditAvail" value="Available" autocomplete="off"
+                           {% if prev_audit and prev_audit.audit_result == 'Available' %}checked{% endif %}>
+                    <label class="btn btn-outline-primary w-100 py-3 fw-bold d-flex flex-column align-items-center" for="auditAvail">
+                        <span class="fs-4">📦</span>
+                        <span>AVAILABLE</span>
+                        <small class="fw-normal" style="font-size: 10px;">Stok / Cadangan</small>
+                    </label>
+                </div>
+                <div class="col-4">
+                    <input type="radio" class="btn-check" name="audit_result" id="auditDisp" value="Disposal" autocomplete="off"
+                           {% if prev_audit and prev_audit.audit_result == 'Disposal' %}checked{% endif %}>
+                    <label class="btn btn-outline-danger w-100 py-3 fw-bold d-flex flex-column align-items-center" for="auditDisp">
+                        <span class="fs-4">🗑️</span>
+                        <span>DISPOSAL</span>
+                        <small class="fw-normal" style="font-size: 10px;">Rusak / Afkir</small>
+                    </label>
+                </div>
+            </div>
+
+            <div class="row g-2 mb-3">
+                <div class="col-12 col-md-5">
+                    <label class="form-label small fw-semibold mb-1">Lokasi Fisik Aktual</label>
+                    <input type="text" name="location_checked" class="form-control form-control-sm"
+                           value="{{ prev_audit.location_checked if prev_audit else (asset.location or '') }}"
+                           placeholder="Misal: Line DMS / Ruang IT">
+                </div>
+                <div class="col-12 col-md-7">
+                    <label class="form-label small fw-semibold mb-1">Catatan Temuan Auditor (Opsional)</label>
+                    <input type="text" name="notes" class="form-control form-control-sm"
+                           value="{{ prev_audit.notes if prev_audit and prev_audit.notes else '' }}"
+                           placeholder="Kondisi fisik, kelengkapan, atau alasan disposal...">
+                </div>
+            </div>
+
+            <div class="form-check mb-3">
+                <input class="form-check-input" type="checkbox" name="sync_status" value="1" id="syncStatusCheck" checked>
+                <label class="form-check-label small text-muted" for="syncStatusCheck">
+                    Otomatis perbarui status utama aset di database mengikuti hasil audit ini
+                </label>
+            </div>
+
+            <div class="d-grid gap-2 d-sm-flex">
+                <button type="submit" class="btn btn-dark fw-bold flex-grow-1 py-2">
+                    💾 {{ 'Perbarui Hasil Audit' if prev_audit else 'Simpan Hasil Audit' }}
+                </button>
+                <button type="button" class="btn btn-outline-primary fw-bold py-2" data-bs-toggle="modal" data-bs-target="#qrScannerModal" onclick="startAuditScanner()">
+                    📷 Scan QR Berikutnya
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- MODAL CAMERA QR SCANNER LANGSUNG DARI BROWSER -->
+<div class="modal fade" id="qrScannerModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border-0 shadow">
+            <div class="modal-header bg-dark text-white">
+                <h6 class="modal-title fw-bold">📷 Arahkan Kamera ke Stiker QR Aset</h6>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" onclick="stopAuditScanner()"></button>
+            </div>
+            <div class="modal-body text-center p-3">
+                <div id="qr-reader" style="width: 100%; border-radius: 10px; overflow: hidden;"></div>
+                <small class="text-muted d-block mt-2">Otomatis membuka halaman aset begitu QR terbaca.</small>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+<script>
+    let html5QrCode = null;
+    function startAuditScanner() {
+        setTimeout(() => {
+            if (!html5QrCode) {
+                html5QrCode = new Html5Qrcode("qr-reader");
+            }
+            html5QrCode.start(
+                { facingMode: "environment" },
+                { fps: 10, qrbox: { width: 230, height: 230 } },
+                (decodedText) => {
+                    stopAuditScanner();
+                    window.location.href = decodedText;
+                },
+                () => {}
+            ).catch(() => {
+                document.getElementById("qr-reader").innerHTML =
+                    '<div class="alert alert-warning small mb-0">Kamera tidak dapat diakses via HTTP biasa. Gunakan aplikasi kamera bawaan HP untuk scan stiker QR, lalu buka tautannya.</div>';
+            });
+        }, 300);
+    }
+    function stopAuditScanner() {
+        if (html5QrCode && html5QrCode.isScanning) {
+            html5QrCode.stop().catch(() => {});
+        }
+    }
+</script>
+{% endif %}

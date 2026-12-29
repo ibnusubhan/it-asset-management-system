@@ -1,0 +1,152 @@
+{% extends 'base.html' %}
+{% block content %}
+<div class="d-flex flex-column flex-sm-row justify-content-between align-items-sm-center gap-3 mb-4">
+    <div>
+        <h2 class="mb-0 fw-bold fs-3">Stok IT Consumables & Sparepart</h2>
+        <small class="text-muted">Pantau sisa stok fisik & riwayat pemakaian (Mouse, SSD, HDD, RAM, Kabel, Converter, Toner)</small>
+    </div>
+    <a href="{{ url_for('it_po_list') }}" class="btn btn-primary fw-semibold">+ Pengajuan PO / Pembelian</a>
+</div>
+
+<div class="card shadow-sm border-0 mb-4">
+    <div class="card-header bg-white fw-bold">Daftar Stok Saat Ini</div>
+    <div class="card-body p-0">
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+                <thead class="table-light">
+                    <tr>
+                        <th class="ps-3">Nama Barang</th>
+                        <th>Kategori</th>
+                        <th>Sisa Stok</th>
+                        <th>Status Stok</th>
+                        <th class="text-center" style="width: 170px;">Aksi</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for item in items %}
+                    <tr>
+                        <td class="ps-3 fw-semibold">{{ item.item_name }}</td>
+                        <td><span class="badge bg-secondary">{{ item.category }}</span></td>
+                        <td class="fw-bold fs-5">{{ item.current_stock }} <small class="text-muted fs-6">{{ item.unit }}</small></td>
+                        <td>
+                            {% if item.current_stock == 0 %}
+                                <span class="badge bg-danger">Habis</span>
+                            {% elif item.current_stock <= item.min_stock %}
+                                <span class="badge bg-warning text-dark">Menipis</span>
+                            {% else %}
+                                <span class="badge bg-success">Aman</span>
+                            {% endif %}
+                        </td>
+                        <td class="text-center">
+                            {% if current_user.role in ['IT', 'Admin'] and item.current_stock > 0 %}
+                                <button type="button" class="btn btn-sm btn-outline-danger fw-semibold" data-bs-toggle="modal" data-bs-target="#outModal{{ item.id }}">
+                                    - Pakai / Keluar
+                                </button>
+                            {% elif current_user.role in ['IT', 'Admin'] %}
+                                <a href="{{ url_for('it_po_new') }}" class="btn btn-sm btn-outline-primary fw-semibold">
+                                    + Buat PO
+                                </a>
+                            {% else %}
+                                <span class="text-muted small">Habis</span>
+                            {% endif %}
+                        </td>
+                    </tr>
+                    {% else %}
+                    <tr>
+                        <td colspan="5" class="text-center text-muted py-4">Belum ada stok. Silakan terima barang dari menu Pengajuan PO.</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<!-- RIWAYAT KELUAR MASUK -->
+<div class="card shadow-sm border-0">
+    <div class="card-header bg-white fw-bold">Riwayat Stok Masuk & Keluar (Stock Opname Log)</div>
+    <div class="card-body p-0">
+        <div class="table-responsive">
+            <table class="table table-sm table-hover align-middle mb-0">
+                <thead class="table-light">
+                    <tr>
+                        <th class="ps-3">Tanggal</th>
+                        <th>Tipe</th>
+                        <th>Barang</th>
+                        <th>Qty</th>
+                        <th>Supplier / User</th>
+                        <th>Catatan</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for log in logs %}
+                    <tr>
+                        <td class="ps-3">{{ log.log_date }}</td>
+                        <td>
+                            {% if log.log_type == 'IN' %}
+                                <span class="badge bg-success">MASUK (IN)</span>
+                            {% else %}
+                                <span class="badge bg-danger">KELUAR (OUT)</span>
+                            {% endif %}
+                        </td>
+                        <td class="fw-semibold">{{ log.item_name }}</td>
+                        <td class="fw-bold">{{ log.qty }} {{ log.unit }}</td>
+                        <td>
+                            {% if log.log_type == 'IN' %}
+                                <small class="text-muted d-block">Supplier:</small>{{ log.user_or_dept or '-' }}
+                            {% else %}
+                                <small class="text-muted d-block">Digunakan oleh:</small>{{ log.user_or_dept or '-' }}
+                            {% endif %}
+                        </td>
+                        <td class="text-muted small">{{ log.notes or '-' }}</td>
+                    </tr>
+                    {% else %}
+                    <tr>
+                        <td colspan="6" class="text-center text-muted py-3">Belum ada riwayat transaksi.</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<!-- MODAL STOK KELUAR -->
+{% for item in items %}
+<div class="modal fade" id="outModal{{ item.id }}" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border-0 shadow">
+            <div class="modal-header bg-danger text-white">
+                <h5 class="modal-title fw-bold">Catat Pemakaian: {{ item.item_name }}</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <form action="{{ url_for('it_consumables_out') }}" method="POST">
+                <input type="hidden" name="consumable_id" value="{{ item.id }}">
+                <div class="modal-body p-4">
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold">Tanggal Keluar *</label>
+                        <input type="date" name="log_date" class="form-control" required>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold">Jumlah Dipakai (Maks: {{ item.current_stock }}) *</label>
+                        <input type="number" name="qty" class="form-control" value="1" min="1" max="{{ item.current_stock }}" required>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold">Digunakan Oleh / Departemen *</label>
+                        <input type="text" name="user_or_dept" class="form-control" placeholder="Contoh: Budi / Finance" required>
+                    </div>
+                    <div class="mb-2">
+                        <label class="form-label fw-semibold">Keterangan</label>
+                        <input type="text" name="notes" class="form-control" placeholder="Pengganti rusak / tambahan baru">
+                    </div>
+                </div>
+                <div class="modal-footer bg-light">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Batal</button>
+                    <button type="submit" class="btn btn-danger fw-bold">Simpan Pemakaian</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+{% endfor %}
+{% endblock %}

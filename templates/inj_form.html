@@ -1,84 +1,125 @@
 {% extends 'base.html' %}
 
 {% block content %}
-<div class="container py-3" style="max-width: 720px;">
-    <div class="card border-0 shadow-sm rounded-3">
-        <div class="card-header text-white py-3" style="background-color: #0f766e;">
-            <h5 class="mb-0 fw-bold">
-                {{ '✏️ Edit Data Asset Injection' if asset else '➕ Tambah Asset Injection Baru' }}
-            </h5>
-        </div>
-        <div class="card-body p-4">
-            <form method="POST">
-                <div class="row g-3">
-                    <div class="col-md-4">
-                        <label class="form-label fw-bold small">No Asset / Tag Injection *</label>
-                        <input type="text" name="asset_tag" class="form-control" value="{{ asset.asset_tag if asset else '' }}" placeholder="INJ-001" required>
-                    </div>
-                    <div class="col-md-8">
-                        <label class="form-label fw-bold small">Nama Mesin / Peralatan *</label>
-                        <input type="text" name="name" class="form-control" value="{{ asset.name if asset else '' }}" placeholder="Contoh: MESIN INJECTION MOLDING" required>
-                    </div>
-                    <div class="col-md-6">
-                        <label class="form-label fw-bold small">Kategori *</label>
-                        <input type="text" name="category" list="injCats" class="form-control" value="{{ asset.category if asset else 'MESIN INJECTION MOLDING' }}" required>
-                        <datalist id="injCats">
-                            <option value="MESIN INJECTION MOLDING">
-                            <option value="HOIST">
-                            <option value="CARD CONTROL & TIMER">
-                            <option value="ROBOTIC">
-                            <option value="MTC AIR ,CHILLER&COMPRESSOR">
-                            <option value="PERALATAN TOOLS">
-                            <option value="HOPPER DRIYER MESIN">
-                            <option value="MESIN PAD,SCREW & JIG">
-                            <option value="CONVEYOR MESIN + LINE + ASSY">
-                            <option value="LAIN_LAIN">
-                        </datalist>
-                    </div>
-                    <div class="col-md-6">
-                        <label class="form-label fw-bold small">Lokasi *</label>
-                        <input type="text" name="location" class="form-control" value="{{ asset.location if asset else 'INJECTION' }}" required>
-                    </div>
-                    <div class="col-md-6">
-                        <label class="form-label fw-bold small">Spek / Tipe Mesin</label>
-                        <input type="text" name="model_spec" class="form-control" value="{{ asset.model_spec if asset else '' }}" placeholder="Contoh: SONLY 470 T">
-                    </div>
-                    <div class="col-md-6">
-                        <label class="form-label fw-bold small">Maker / Pabrikan</label>
-                        <input type="text" name="maker" class="form-control" value="{{ asset.maker if asset else '' }}" placeholder="Contoh: LS EMTRON / VICTORY">
-                    </div>
-                    <div class="col-md-3">
-                        <label class="form-label fw-bold small">Unit Qty</label>
-                        <input type="number" name="unit_qty" class="form-control" value="{{ asset.unit_qty if asset else 1 }}" min="1">
-                    </div>
-                    <div class="col-md-3">
-                        <label class="form-label fw-bold small">Date Purch / PO</label>
-                        <input type="text" name="purchase_date" class="form-control" value="{{ asset.purchase_date if asset else '' }}" placeholder="YYYY-MM-DD">
-                    </div>
-                    <div class="col-md-3">
-                        <label class="form-label fw-bold small">Amount / Harga (Rp)</label>
-                        <input type="number" name="amount" class="form-control" value="{{ asset.amount|int if asset and asset.amount else 0 }}" min="0" step="1000">
-                    </div>
-                    <div class="col-md-3">
-                        <label class="form-label fw-bold small">Status</label>
-                        <select name="status" class="form-select">
-                            {% for st in ['OK', 'Repair', 'OFF', 'NG'] %}
-                                <option value="{{ st }}" {% if asset and asset.status == st %}selected{% endif %}>{{ st }}</option>
-                            {% endfor %}
-                        </select>
-                    </div>
-                    <div class="col-12">
-                        <label class="form-label fw-bold small">Remark / Catatan</label>
-                        <textarea name="notes" class="form-control" rows="2" placeholder="Contoh: SWD / MODIFIKASI LINE">{{ asset.notes if asset else '' }}</textarea>
-                    </div>
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <div>
+        <h2 class="fw-bold fs-3 mb-1">
+            {% if asset %}✏️ Edit Asset Injection: {{ asset.asset_tag }}{% else %}⚙️ Register Asset Injection Baru{% endif %}
+        </h2>
+        <p class="text-muted mb-0">Sesuai struktur Master Data Fixed Asset Injection (No Asset, Nama, Kategori, Serial Number, Maker, Lokasi, PO/Tgl, Amount, Kondisi, Status Kepemilikan, dan Qty).</p>
+    </div>
+    <a href="/injection" class="btn btn-outline-secondary btn-sm">← Kembali ke Dashboard Injection</a>
+</div>
+
+<div class="card shadow-sm border-0">
+    <div class="card-header text-white py-3" style="background-color: #0f766e;">
+        <h5 class="mb-0 fw-bold">{% if asset %}Form Perubahan Data Asset Injection{% else %}Form Input Master Asset Injection{% endif %}</h5>
+    </div>
+    <div class="card-body p-4">
+        <form action="{% if asset %}{{ url_for('edit_inj', id=asset.id) }}{% else %}{{ url_for('add_inj') }}{% endif %}" method="POST">
+            <div class="row g-3">
+                <div class="col-12">
+                    <h6 class="fw-bold mb-2 pb-2 border-bottom" style="color: #0f766e;">1. Identitas & Kategori Asset</h6>
                 </div>
 
-                <div class="d-flex justify-content-end gap-2 mt-4">
-                    <a href="/injection" class="btn btn-secondary">Batal</a>
-                    <button type="submit" class="btn text-white fw-bold" style="background-color: #0f766e;">💾 Simpan Data Injection</button>
+                <div class="col-md-4">
+                    <label class="form-label fw-semibold">No Asset (Tag) <span class="text-danger">*</span></label>
+                    <input type="text" name="asset_tag" class="form-control" value="{{ asset.asset_tag if asset else '' }}" placeholder="Contoh: INJ-150 atau INJ-RAK" required>
+                    <small class="text-muted" style="font-size: 11px;">Jika Qty &gt; 1 dan opsi pecah tag dicentang, otomatis jadi INJ-RAK-001, INJ-RAK-002, dst.</small>
                 </div>
-            </form>
-        </div>
+
+                <div class="col-md-5">
+                    <label class="form-label fw-semibold">Nama Asset <span class="text-danger">*</span></label>
+                    <input type="text" name="name" class="form-control" value="{{ asset.name if asset else '' }}" placeholder="Contoh: MESIN INJECTION MOLDING / RAK MOLDING" required>
+                </div>
+
+                <div class="col-md-3">
+                    <label class="form-label fw-semibold">Kategori <span class="text-danger">*</span></label>
+                    <input type="text" name="category" list="injCategoryList" class="form-control" value="{{ asset.category if asset else '' }}" placeholder="Pilih / ketik kategori" required>
+                    <datalist id="injCategoryList">
+                        {% for cat in categories %}
+                        <option value="{{ cat }}">
+                        {% endfor %}
+                    </datalist>
+                </div>
+
+                <div class="col-md-4">
+                    <label class="form-label fw-semibold">Serial Number / Spek</label>
+                    <input type="text" name="model_spec" class="form-control" value="{{ asset.model_spec if asset else '' }}" placeholder="Contoh: SONLY 470 TS3602">
+                </div>
+
+                <div class="col-md-4">
+                    <label class="form-label fw-semibold">Maker / Merk</label>
+                    <input type="text" name="maker" class="form-control" value="{{ asset.maker if asset else '' }}" placeholder="Contoh: LS EMTRON / NINGBO SONLY">
+                </div>
+
+                <div class="col-md-4">
+                    <label class="form-label fw-semibold">Lokasi / Line <span class="text-danger">*</span></label>
+                    <input type="text" name="location" class="form-control" value="{{ asset.location if asset else 'INJECTION' }}" placeholder="Contoh: INJECTION / MC#01 / ROOM MIXING" required>
+                </div>
+
+                <div class="col-12 mt-4">
+                    <h6 class="fw-bold mb-2 pb-2 border-bottom" style="color: #0f766e;">2. Pembelian, Kondisi, Kepemilikan & Jumlah Unit (Qty)</h6>
+                </div>
+
+                <div class="col-md-3">
+                    <label class="form-label fw-semibold">Purch Order / Tgl Beli</label>
+                    <input type="text" name="purchase_date" class="form-control" value="{{ asset.purchase_date if asset else '' }}" placeholder="Contoh: 2025-10 atau 2026-05-11">
+                </div>
+
+                <div class="col-md-3">
+                    <label class="form-label fw-semibold">Amount (Nilai Rp)</label>
+                    <input type="number" step="any" name="amount" class="form-control" value="{{ asset.amount if asset else 0 }}" placeholder="0">
+                </div>
+
+                <div class="col-md-3">
+                    <label class="form-label fw-semibold">Kondisi 2026 <span class="text-danger">*</span></label>
+                    <select name="status" class="form-select" required>
+                        <option value="OK" {% if not asset or (asset.status or '').upper() in ['OK', '0K'] %}selected{% endif %}>OK (Normal / Pakai)</option>
+                        <option value="OFF" {% if asset and (asset.status or '').upper() == 'OFF' %}selected{% endif %}>OFF (Standby / Tidak Dipakai)</option>
+                        <option value="Repair" {% if asset and (asset.status or '').upper() == 'REPAIR' %}selected{% endif %}>Repair (Perbaikan)</option>
+                        <option value="NG" {% if asset and (asset.status or '').upper() in ['NG', 'DISPOSAL'] %}selected{% endif %}>NG (Rusak / Disposal)</option>
+                    </select>
+                </div>
+
+                <div class="col-md-3">
+                    <label class="form-label fw-semibold">Status Kepemilikan / Ket.</label>
+                    <input type="text" name="notes" list="injStatusList" class="form-control" value="{{ asset.notes if asset and asset.notes else 'SWD' }}" placeholder="SWD / DISPOSAL / SWD (SECOND)">
+                    <datalist id="injStatusList">
+                        <option value="SWD">
+                        <option value="SWD (SECOND)">
+                        <option value="DISPOSAL">
+                        <option value="MODIFIKASI LINE MC 10">
+                    </datalist>
+                </div>
+
+                <div class="col-md-3">
+                    <label class="form-label fw-semibold">Unit / Qty <span class="text-danger">*</span></label>
+                    <input type="number" min="1" name="unit_qty" id="unitQtyInput" class="form-control" value="{{ asset.unit_qty if asset and asset.unit_qty else 1 }}" required>
+                </div>
+
+                {% if not asset %}
+                <div class="col-md-9 d-flex align-items-end">
+                    <div class="form-check p-3 rounded border bg-light w-100">
+                        <input class="form-check-input ms-0 me-2" type="checkbox" name="split_qr" value="1" id="splitQrCheck" checked>
+                        <label class="form-check-label fw-semibold" for="splitQrCheck">
+                            Pecah otomatis jadi tag &amp; QR unik per unit jika Qty &gt; 1
+                        </label>
+                        <div class="text-muted small mt-1">
+                            Contoh: Input <code>INJ-RAK</code> dengan Qty <code>10</code> akan otomatis membuat <code>INJ-RAK-001</code> s/d <code>INJ-RAK-010</code> agar tiap fisik bisa di-scan QR terpisah saat audit.
+                        </div>
+                    </div>
+                </div>
+                {% endif %}
+
+                <div class="col-12 mt-4 pt-3 border-top d-flex justify-content-end gap-2">
+                    <a href="/injection" class="btn btn-light border">Batal</a>
+                    <button type="submit" class="btn text-white fw-semibold px-4" style="background-color: #0f766e;">
+                        {% if asset %}💾 Simpan Perubahan{% else %}➕ Simpan Asset Injection{% endif %}
+                    </button>
+                </div>
+            </div>
+        </form>
     </div>
 </div>
 {% endblock %}

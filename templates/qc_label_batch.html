@@ -75,7 +75,7 @@
             vertical-align: middle;
             color: #000;
             font-weight: 600;
-            font-size: 7.6pt;
+            font-size: 7.5pt;
         }
 
         .qc-label-table tr:last-child td {
@@ -180,7 +180,7 @@
             <tr>
                 <td class="label-key">Nama Asset</td>
                 <td class="label-val">: {{ asset.name }}</td>
-                <td rowspan="5" class="qr-col">
+                <td rowspan="6" class="qr-col">
                     {% if asset.qr_code %}
                         <img src="data:image/png;base64,{{ asset.qr_code }}" alt="QR Code" style="width: 18mm; height: 18mm; display: block; margin: 0 auto;">
                         <div style="font-size: 5.5pt; font-weight: bold; margin-top: 1px;">{{ asset.asset_tag }}</div>
@@ -194,6 +194,10 @@
             <tr>
                 <td class="label-key">Serial No</td>
                 <td class="label-val">: {{ asset.serial_number or '-' }}</td>
+            </tr>
+            <tr>
+                <td class="label-key">Lokasi</td>
+                <td class="label-val">: {{ asset.location or '-' }}</td>
             </tr>
             <tr>
                 <td class="label-key">No Asset</td>

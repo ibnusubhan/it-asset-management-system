@@ -3,28 +3,74 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Asset Management System</title>
+    <title>Asset Management System — PT Sangwan Dinasindo</title>
     <!-- Bootstrap 5 CSS -->
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
     <!-- Bootstrap Icons -->
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.0/font/bootstrap-icons.css">
     <style>
         :root {
-            --sidebar-width: 260px;
+            --sidebar-width: 265px;
         }
 
         body {
-            background-color: #f8f9fa;
+            background-color: #f4f6f9;
             overflow-x: hidden;
         }
 
         .sidebar-heading {
-            font-size: 0.7rem;
-            letter-spacing: 0.8px;
+            font-size: 0.68rem;
+            letter-spacing: 0.9px;
             color: #8a929a !important;
         }
 
-        /* Sidebar Desktop (>= 992px) */
+        .sidebar-nav .nav-link {
+            font-size: 0.875rem;
+            padding: 0.45rem 0.75rem;
+            transition: all 0.15s ease-in-out;
+        }
+
+        .sidebar-nav .nav-link:not(.active):hover {
+            background-color: rgba(255, 255, 255, 0.08);
+            color: #fff !important;
+        }
+
+        .dept-toggle {
+            font-size: 0.84rem;
+            padding: 0.42rem 0.75rem;
+            color: #adb5bd;
+            background: transparent;
+            border: 0;
+            width: 100%;
+            text-align: left;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            border-radius: 0.375rem;
+        }
+
+        .dept-toggle:hover {
+            background-color: rgba(255, 255, 255, 0.08);
+            color: #fff;
+        }
+
+        .dept-toggle .chevron {
+            font-size: 0.72rem;
+            transition: transform 0.2s ease;
+        }
+
+        .dept-toggle[aria-expanded="true"] .chevron {
+            transform: rotate(90deg);
+        }
+
+        .desktop-sidebar::-webkit-scrollbar {
+            width: 5px;
+        }
+        .desktop-sidebar::-webkit-scrollbar-thumb {
+            background: #495057;
+            border-radius: 4px;
+        }
+
         @media (min-width: 992px) {
             .desktop-sidebar {
                 width: var(--sidebar-width);
@@ -33,7 +79,7 @@
                 top: 0;
                 left: 0;
                 z-index: 1000;
-                background-color: #212529;
+                background-color: #1e2227;
                 overflow-y: auto;
             }
             .main-wrapper {
@@ -41,7 +87,6 @@
             }
         }
 
-        /* Mobile (< 992px) */
         @media (max-width: 991.98px) {
             .main-wrapper {
                 margin-left: 0;
@@ -50,6 +95,285 @@
     </style>
 </head>
 <body>
+
+{# =====================================================================
+   MACRO SIDEBAR MENU (TERISOLASI PER DEPARTEMEN AGAR RAPI)
+   ===================================================================== #}
+{% macro render_sidebar_nav(prefix) %}
+<ul class="nav flex-column gap-1 sidebar-nav">
+    <!-- GROUP 1: ANALYTICS (KHUSUS IT & ADMIN) -->
+    {% if current_user.role in ['IT', 'Admin'] %}
+    <li class="nav-item sidebar-heading text-uppercase fw-bold mt-1 mb-1 px-2">Analytics</li>
+    <li class="nav-item">
+        <a href="/analytics" class="nav-link {% if request.path == '/analytics' %}bg-primary text-white active fw-semibold{% else %}text-white-50{% endif %} rounded">
+            📊 Visual Analytics
+        </a>
+    </li>
+    {% endif %}
+
+    <!-- GROUP 1B: STOCK OPNAME & AUDIT (KHUSUS AUDITOR, IT & ADMIN) -->
+    {% if current_user.role in ['Auditor', 'IT', 'Admin'] %}
+    <li class="nav-item sidebar-heading text-uppercase fw-bold mt-2 mb-1 px-2">Stock Opname & Audit</li>
+    <li class="nav-item">
+        <a href="/audit"
+           class="nav-link {% if request.path == '/audit' and not request.args.get('tab') %}text-white active fw-semibold{% else %}text-white-50{% endif %} rounded"
+           {% if request.path == '/audit' and not request.args.get('tab') %}style="background-color: #0d9488;"{% endif %}>
+            📋 Dashboard Audit
+        </a>
+    </li>
+    <li class="nav-item">
+        <a href="/audit?tab=unscanned"
+           class="nav-link {% if request.args.get('tab') == 'unscanned' %}text-white active fw-semibold{% else %}text-white-50{% endif %} rounded"
+           {% if request.args.get('tab') == 'unscanned' %}style="background-color: #d97706;"{% endif %}>
+            ⏳ Belum Ter-scan
+        </a>
+    </li>
+    <li class="nav-item">
+        <a href="/audit?tab=scanned"
+           class="nav-link {% if request.args.get('tab') == 'scanned' %}text-white active fw-semibold{% else %}text-white-50{% endif %} rounded"
+           {% if request.args.get('tab') == 'scanned' %}style="background-color: #059669;"{% endif %}>
+            ✅ Sudah Diaudit
+        </a>
+    </li>
+    <li class="nav-item">
+        <a href="/audit?scan=1" class="nav-link text-info fw-semibold rounded">
+            📷 Buka Scanner QR
+        </a>
+    </li>
+    {% endif %}
+
+    <!-- GROUP 2: DATA INVENTARIS (ALL + DEPARTEMEN MASING-MASING) -->
+    <li class="nav-item sidebar-heading text-uppercase fw-bold mt-2 mb-1 px-2">Data Inventaris</li>
+    <li class="nav-item">
+        <a href="/all-assets" class="nav-link {% if request.path == '/all-assets' %}bg-primary text-white active fw-semibold{% else %}text-white-50{% endif %} rounded">
+            🗂️ Seluruh Aset (ALL)
+        </a>
+    </li>
+
+    {% if current_user.role in ['IT', 'Admin', 'User'] %}
+    <li class="nav-item">
+        <a href="/" class="nav-link {% if request.path == '/' or request.path.startswith('/asset/') or request.path.startswith('/edit/') %}bg-primary text-white active fw-semibold{% else %}text-white-50{% endif %} rounded">
+            💻 Data Aset IT
+        </a>
+    </li>
+    {% endif %}
+
+    {% if current_user.role in ['GA', 'Admin', 'User'] %}
+    <li class="nav-item">
+        <a href="/ga" class="nav-link {% if request.path.startswith('/ga') %}bg-success text-white active fw-semibold{% else %}text-white-50{% endif %} rounded">
+            🏢 Data Aset Umum (GA)
+        </a>
+    </li>
+    {% endif %}
+
+    {% if current_user.role in ['DMS', 'Admin', 'User'] %}
+    <li class="nav-item">
+        <a href="/dms" class="nav-link {% if request.path.startswith('/dms') %}text-white active fw-semibold{% else %}text-white-50{% endif %} rounded" {% if request.path.startswith('/dms') %}style="background-color: #e67e22;"{% endif %}>
+            📦 Data Asset DMS
+        </a>
+    </li>
+    {% endif %}
+
+    {% if current_user.role in ['WH', 'Admin', 'User'] %}
+    <li class="nav-item">
+        <a href="/wh" class="nav-link {% if request.path.startswith('/wh') %}text-white active fw-semibold{% else %}text-white-50{% endif %} rounded" {% if request.path.startswith('/wh') %}style="background-color: #6f42c1;"{% endif %}>
+            🏭 Data Asset Warehouse
+        </a>
+    </li>
+    {% endif %}
+
+    {% if current_user.role in ['QC', 'Admin', 'User'] %}
+    <li class="nav-item">
+        <a href="/qc" class="nav-link {% if request.path.startswith('/qc') %}bg-danger text-white active fw-semibold{% else %}text-white-50{% endif %} rounded">
+            🔬 Data Asset QC
+        </a>
+    </li>
+    {% endif %}
+
+    {% if current_user.role in ['INJ', 'Admin', 'User'] %}
+    <li class="nav-item">
+        <a href="/injection" class="nav-link {% if request.path.startswith('/injection') %}text-white active fw-semibold{% else %}text-white-50{% endif %} rounded" {% if request.path.startswith('/injection') %}style="background-color: #0f766e;"{% endif %}>
+            ⚙️ Data Asset Injection
+        </a>
+    </li>
+    {% endif %}
+
+    <!-- GROUP 3: KELOLA & INPUT ASET (KHUSUS DEPARTEMEN MASING-MASING & ADMIN) -->
+    {% if current_user.role in ['IT', 'GA', 'DMS', 'WH', 'QC', 'INJ', 'Admin'] %}
+    <li class="nav-item sidebar-heading text-uppercase fw-bold mt-3 mb-1 px-2">Kelola & Input Aset</li>
+    {% endif %}
+
+    <!-- 3A. KELOLA ASET IT -->
+       <!-- 3A. KELOLA ASET IT -->
+    {% if current_user.role in ['IT', 'Admin'] %}
+    {% set it_open = current_user.role == 'IT' or request.path in ['/add', '/add-batch', '/import/it', '/it/po', '/it/po/new', '/it/consumables'] %}
+    <li class="nav-item">
+        <button class="dept-toggle fw-semibold" type="button" data-bs-toggle="collapse" data-bs-target="#{{ prefix }}MenuIT" aria-expanded="{{ 'true' if it_open else 'false' }}">
+            <span><span class="badge bg-primary me-1">IT</span> Kelola Aset IT</span>
+            <i class="bi bi-chevron-right chevron"></i>
+        </button>
+        <div class="collapse {% if it_open %}show{% endif %} ps-2 mt-1" id="{{ prefix }}MenuIT">
+            <ul class="nav flex-column gap-1 border-start border-secondary ps-2">
+                <li><a href="/add" class="nav-link {% if request.path == '/add' %}bg-primary text-white active{% else %}text-white-50{% endif %} rounded">➕ Register Aset IT</a></li>
+                <li><a href="/add-batch" class="nav-link {% if request.path == '/add-batch' %}bg-primary text-white active{% else %}text-white-50{% endif %} rounded">📦 Pengadaan Batch IT</a></li>
+                <li><a href="/import/it" class="nav-link {% if request.path == '/import/it' %}bg-primary text-white active{% else %}text-white-50{% endif %} rounded">📥 Import Excel IT</a></li>
+                <li><a href="/it/po" class="nav-link {% if request.path.startswith('/it/po') %}bg-primary text-white active{% else %}text-white-50{% endif %} rounded">🛒 Pengajuan PO IT</a></li>
+                <li><a href="/it/consumables" class="nav-link {% if request.path == '/it/consumables' %}bg-primary text-white active{% else %}text-white-50{% endif %} rounded">🧰 Stok Consumables IT</a></li>
+            </ul>
+        </div>
+    </li>
+    {% endif %}
+
+
+    <!-- 3B. KELOLA ASET GA -->
+    {% if current_user.role in ['GA', 'Admin'] %}
+    {% set ga_open = current_user.role == 'GA' or request.path in ['/ga/add', '/ga/import'] %}
+    <li class="nav-item">
+        <button class="dept-toggle fw-semibold" type="button" data-bs-toggle="collapse" data-bs-target="#{{ prefix }}MenuGA" aria-expanded="{{ 'true' if ga_open else 'false' }}">
+            <span><span class="badge bg-success me-1">GA</span> Kelola Aset GA</span>
+            <i class="bi bi-chevron-right chevron"></i>
+        </button>
+        <div class="collapse {% if ga_open %}show{% endif %} ps-2 mt-1" id="{{ prefix }}MenuGA">
+            <ul class="nav flex-column gap-1 border-start border-secondary ps-2">
+                <li><a href="/ga/add" class="nav-link {% if request.path == '/ga/add' %}bg-success text-white active{% else %}text-white-50{% endif %} rounded">➕ Register Aset Umum</a></li>
+                <li><a href="/ga/import" class="nav-link {% if request.path == '/ga/import' %}bg-success text-white active{% else %}text-white-50{% endif %} rounded">📥 Import Excel GA</a></li>
+            </ul>
+        </div>
+    </li>
+    {% endif %}
+
+    <!-- 3C. KELOLA ASET DMS -->
+    {% if current_user.role in ['DMS', 'Admin'] %}
+    {% set dms_open = current_user.role == 'DMS' or request.path in ['/dms/add', '/dms/labels/batch'] %}
+    <li class="nav-item">
+        <button class="dept-toggle fw-semibold" type="button" data-bs-toggle="collapse" data-bs-target="#{{ prefix }}MenuDMS" aria-expanded="{{ 'true' if dms_open else 'false' }}">
+            <span><span class="badge me-1" style="background-color: #e67e22;">DMS</span> Kelola Aset DMS</span>
+            <i class="bi bi-chevron-right chevron"></i>
+        </button>
+        <div class="collapse {% if dms_open %}show{% endif %} ps-2 mt-1" id="{{ prefix }}MenuDMS">
+            <ul class="nav flex-column gap-1 border-start border-secondary ps-2">
+                <li><a href="/dms/add" class="nav-link {% if request.path == '/dms/add' %}text-white active{% else %}text-white-50{% endif %} rounded" {% if request.path == '/dms/add' %}style="background-color: #e67e22;"{% endif %}>➕ Register Asset DMS</a></li>
+                <li><a href="/dms/labels/batch" class="nav-link {% if request.path == '/dms/labels/batch' %}text-white active{% else %}text-white-50{% endif %} rounded" {% if request.path == '/dms/labels/batch' %}style="background-color: #e67e22;"{% endif %}>🖨️ Cetak Label DMS (A4)</a></li>
+            </ul>
+        </div>
+    </li>
+    {% endif %}
+
+    <!-- 3D. KELOLA ASET WAREHOUSE -->
+    {% if current_user.role in ['WH', 'Admin'] %}
+    {% set wh_open = current_user.role == 'WH' or request.path in ['/wh/add', '/wh/import-page', '/wh/labels/batch'] %}
+    <li class="nav-item">
+        <button class="dept-toggle fw-semibold" type="button" data-bs-toggle="collapse" data-bs-target="#{{ prefix }}MenuWH" aria-expanded="{{ 'true' if wh_open else 'false' }}">
+            <span><span class="badge me-1" style="background-color: #6f42c1;">WH</span> Kelola Aset W/H</span>
+            <i class="bi bi-chevron-right chevron"></i>
+        </button>
+        <div class="collapse {% if wh_open %}show{% endif %} ps-2 mt-1" id="{{ prefix }}MenuWH">
+            <ul class="nav flex-column gap-1 border-start border-secondary ps-2">
+                <li><a href="/wh/add" class="nav-link {% if request.path == '/wh/add' %}text-white active{% else %}text-white-50{% endif %} rounded" {% if request.path == '/wh/add' %}style="background-color: #6f42c1;"{% endif %}>➕ Register Asset W/H</a></li>
+                <li><a href="/wh/import-page" class="nav-link {% if request.path == '/wh/import-page' %}text-white active{% else %}text-white-50{% endif %} rounded" {% if request.path == '/wh/import-page' %}style="background-color: #6f42c1;"{% endif %}>📥 Import Excel W/H</a></li>
+                <li><a href="/wh/labels/batch" class="nav-link {% if request.path == '/wh/labels/batch' %}text-white active{% else %}text-white-50{% endif %} rounded" {% if request.path == '/wh/labels/batch' %}style="background-color: #6f42c1;"{% endif %}>🖨️ Cetak Label W/H (A4)</a></li>
+            </ul>
+        </div>
+    </li>
+    {% endif %}
+
+    <!-- 3E. KELOLA ASET QC -->
+    {% if current_user.role in ['QC', 'Admin'] %}
+    {% set qc_open = current_user.role == 'QC' or request.path in ['/qc/add', '/qc/labels/batch'] %}
+    <li class="nav-item">
+        <button class="dept-toggle fw-semibold" type="button" data-bs-toggle="collapse" data-bs-target="#{{ prefix }}MenuQC" aria-expanded="{{ 'true' if qc_open else 'false' }}">
+            <span><span class="badge bg-danger me-1">QC</span> Kelola Aset QC</span>
+            <i class="bi bi-chevron-right chevron"></i>
+        </button>
+        <div class="collapse {% if qc_open %}show{% endif %} ps-2 mt-1" id="{{ prefix }}MenuQC">
+            <ul class="nav flex-column gap-1 border-start border-secondary ps-2">
+                <li><a href="/qc/add" class="nav-link {% if request.path == '/qc/add' %}bg-danger text-white active{% else %}text-white-50{% endif %} rounded">➕ Register Asset QC</a></li>
+                <li><a href="/qc/labels/batch" class="nav-link {% if request.path == '/qc/labels/batch' %}bg-danger text-white active{% else %}text-white-50{% endif %} rounded">🖨️ Cetak Label QC (A4)</a></li>
+            </ul>
+        </div>
+    </li>
+    {% endif %}
+
+    <!-- 3F. KELOLA ASET INJECTION -->
+    {% if current_user.role in ['INJ', 'Admin'] %}
+    {% set inj_open = current_user.role == 'INJ' or request.path in ['/injection/add', '/injection/labels/batch'] %}
+    <li class="nav-item">
+        <button class="dept-toggle fw-semibold" type="button" data-bs-toggle="collapse" data-bs-target="#{{ prefix }}MenuINJ" aria-expanded="{{ 'true' if inj_open else 'false' }}">
+            <span><span class="badge me-1" style="background-color: #0f766e;">INJ</span> Kelola Aset Injection</span>
+            <i class="bi bi-chevron-right chevron"></i>
+        </button>
+        <div class="collapse {% if inj_open %}show{% endif %} ps-2 mt-1" id="{{ prefix }}MenuINJ">
+            <ul class="nav flex-column gap-1 border-start border-secondary ps-2">
+                <li><a href="/injection/add" class="nav-link {% if request.path == '/injection/add' %}text-white active{% else %}text-white-50{% endif %} rounded" {% if request.path == '/injection/add' %}style="background-color: #0f766e;"{% endif %}>➕ Register Asset Injection</a></li>
+                <li><a href="/injection/labels/batch" class="nav-link {% if request.path == '/injection/labels/batch' %}text-white active{% else %}text-white-50{% endif %} rounded" {% if request.path == '/injection/labels/batch' %}style="background-color: #0f766e;"{% endif %}>🖨️ Cetak Label Injection (A4)</a></li>
+            </ul>
+        </div>
+    </li>
+    {% endif %}
+
+    <!-- GROUP 4: MANAGEMENT (KHUSUS IT, GA & ADMIN) -->
+    {% if current_user.role in ['IT', 'GA', 'Admin'] %}
+    <li class="nav-item sidebar-heading text-uppercase fw-bold mt-3 mb-1 px-2">Management</li>
+    <li class="nav-item">
+        <a href="/employees" class="nav-link {% if '/employees' in request.path %}bg-primary text-white active fw-semibold{% else %}text-white-50{% endif %} rounded">
+            👥 Data Karyawan
+        </a>
+    </li>
+    {% endif %}
+
+    {% if current_user.role in ['IT', 'Admin'] %}
+    <li class="nav-item">
+        <a href="/bast" class="nav-link {% if request.path == '/bast' %}bg-primary text-white active fw-semibold{% else %}text-white-50{% endif %} rounded">
+            📄 Cetak BAST
+        </a>
+    </li>
+    <li class="nav-item">
+        <a href="/logs" class="nav-link {% if request.path == '/logs' %}bg-primary text-white active fw-semibold{% else %}text-white-50{% endif %} rounded">
+            📜 Riwayat / Logs
+        </a>
+    </li>
+    {% endif %}
+
+    <!-- GROUP 5: SYSTEM -->
+    {% if current_user.role == 'Admin' %}
+    <li class="nav-item sidebar-heading text-uppercase fw-bold mt-3 mb-1 px-2">System</li>
+    <li class="nav-item">
+        <a href="/users" class="nav-link {% if request.path == '/users' %}bg-primary text-white active fw-semibold{% else %}text-white-50{% endif %} rounded">
+            ⚙️ Kelola Akun User
+        </a>
+    </li>
+    {% endif %}
+</ul>
+{% endmacro %}
+
+{# MACRO FOOTER PROFIL & BADGE ROLE #}
+{% macro render_user_footer() %}
+<div class="d-flex align-items-center justify-content-between">
+    <div>
+        <span class="small fw-semibold d-block text-truncate text-white" style="max-width: 135px;">👤 {{ current_user.username }}</span>
+        {% if current_user.role == 'Admin' %}
+            <span class="badge bg-danger" style="font-size: 9px;">Super Admin</span>
+        {% elif current_user.role == 'IT' %}
+            <span class="badge bg-primary" style="font-size: 9px;">IT Dept</span>
+        {% elif current_user.role == 'GA' %}
+            <span class="badge bg-success" style="font-size: 9px;">GA Dept</span>
+        {% elif current_user.role == 'DMS' %}
+            <span class="badge" style="background-color: #e67e22; font-size: 9px;">DMS Dept</span>
+        {% elif current_user.role == 'WH' %}
+            <span class="badge" style="background-color: #6f42c1; font-size: 9px;">Warehouse</span>
+        {% elif current_user.role == 'QC' %}
+            <span class="badge bg-danger" style="font-size: 9px;">QC Dept</span>
+        {% elif current_user.role == 'INJ' %}
+            <span class="badge" style="background-color: #0f766e; font-size: 9px;">Injection</span>
+        {% elif current_user.role == 'Auditor' %}
+            <span class="badge" style="background-color: #0d9488; font-size: 9px;">Auditor</span>
+        {% else %}
+            <span class="badge bg-secondary" style="font-size: 9px;">{{ current_user.role }}</span>
+        {% endif %}
+    </div>
+    <a href="/logout" class="btn btn-outline-danger btn-sm fw-semibold">Logout</a>
+</div>
+{% endmacro %}
 
 <!-- NAVBAR MOBILE -->
 <nav class="navbar navbar-dark bg-dark d-lg-none sticky-top mb-3 px-3 shadow-sm">
@@ -69,138 +393,11 @@
         <button type="button" class="btn-close btn-close-white" data-bs-dismiss="offcanvas"></button>
     </div>
     <div class="offcanvas-body d-flex flex-column justify-content-between p-3">
-        <ul class="nav flex-column gap-1">
-            <!-- GROUP 1: ANALYTICS -->
-            <li class="nav-item sidebar-heading text-uppercase fw-bold mt-2 mb-1 px-2">Analytics</li>
-            <li class="nav-item">
-                <a href="/analytics" class="nav-link {% if request.path == '/analytics' %}bg-primary text-white active{% else %}text-white-50{% endif %} rounded">📊 Visual Analytics</a>
-            </li>
-
-            <!-- GROUP 2: DATA INVENTARIS -->
-            <li class="nav-item sidebar-heading text-uppercase fw-bold mt-3 mb-1 px-2">Data Inventaris</li>
-            <li class="nav-item">
-                <a href="/all-assets" class="nav-link {% if request.path == '/all-assets' %}bg-primary text-white active{% else %}text-white-50{% endif %} rounded">🗂️ Seluruh Aset (ALL)</a>
-            </li>
-            <li class="nav-item">
-                <a href="/" class="nav-link {% if request.path == '/' %}bg-primary text-white active{% else %}text-white-50{% endif %} rounded">💻 Data Aset IT</a>
-            </li>
-            <li class="nav-item">
-                <a href="/ga" class="nav-link {% if request.path == '/ga' %}bg-primary text-white active{% else %}text-white-50{% endif %} rounded">🏢 Data Aset Umum (GA)</a>
-            </li>
-            <li class="nav-item">
-                <a href="/dms" class="nav-link {% if request.path == '/dms' %}bg-primary text-white active{% else %}text-white-50{% endif %} rounded">📦 Data Asset DMS</a>
-            </li>
-            <li class="nav-item">
-                <a href="/wh" class="nav-link {% if request.path == '/wh' %}bg-primary text-white active{% else %}text-white-50{% endif %} rounded">🏭 Data Asset Warehouse</a>
-            </li>
-            <li class="nav-item">
-                <a href="/qc" class="nav-link {% if '/qc' in request.path %}bg-danger text-white active{% else %}text-white-50{% endif %} rounded">🔬 Data Asset QC</a>
-            </li>
-            <li class="nav-item">
-                <a href="/injection" class="nav-link {% if '/injection' in request.path %}text-white active{% else %}text-white-50{% endif %} rounded" {% if '/injection' in request.path %}style="background-color: #0f766e;"{% endif %}>⚙️ Data Asset Injection</a>
-            </li>
-
-            <!-- GROUP 3: KELOLA ASET IT -->
-            {% if current_user.role in ['IT', 'Admin'] %}
-            <li class="nav-item sidebar-heading text-uppercase fw-bold mt-3 mb-1 px-2">Kelola Aset IT</li>
-            <li class="nav-item">
-                <a href="/add" class="nav-link {% if request.path == '/add' %}bg-primary text-white active{% else %}text-white-50{% endif %} rounded">➕ Register Aset IT</a>
-            </li>
-            <li class="nav-item">
-                <a href="/add-batch" class="nav-link {% if request.path == '/add-batch' %}bg-primary text-white active{% else %}text-white-50{% endif %} rounded">📦 Pengadaan Batch IT</a>
-            </li>
-            <li class="nav-item">
-                <a href="/import/it" class="nav-link {% if request.path == '/import/it' %}bg-primary text-white active{% else %}text-white-50{% endif %} rounded">📥 Import Excel IT</a>
-            </li>
-            {% endif %}
-
-            <!-- GROUP 4: KELOLA ASET GA -->
-            {% if current_user.role in ['GA', 'Admin'] %}
-            <li class="nav-item sidebar-heading text-uppercase fw-bold mt-3 mb-1 px-2">Kelola Aset GA</li>
-            <li class="nav-item">
-                <a href="/ga/add" class="nav-link {% if request.path == '/ga/add' %}bg-primary text-white active{% else %}text-white-50{% endif %} rounded">➕ Register Aset Umum</a>
-            </li>
-            <li class="nav-item">
-                <a href="/ga/import" class="nav-link {% if request.path == '/ga/import' %}bg-primary text-white active{% else %}text-white-50{% endif %} rounded">📥 Import Excel GA</a>
-            </li>
-            {% endif %}
-
-            <!-- GROUP 5: KELOLA ASET DMS -->
-            {% if current_user.role in ['DMS', 'IT', 'Admin'] %}
-            <li class="nav-item sidebar-heading text-uppercase fw-bold mt-3 mb-1 px-2">Kelola Aset DMS</li>
-            <li class="nav-item">
-                <a href="/dms/add" class="nav-link {% if request.path == '/dms/add' %}bg-primary text-white active{% else %}text-white-50{% endif %} rounded">➕ Register Asset DMS</a>
-            </li>
-            <li class="nav-item">
-                <a href="/dms/labels/batch" class="nav-link {% if request.path == '/dms/labels/batch' %}bg-primary text-white active{% else %}text-white-50{% endif %} rounded">🖨️ Cetak Label DMS (A4)</a>
-            </li>
-            {% endif %}
-
-            <!-- GROUP 6: KELOLA ASET WAREHOUSE -->
-            {% if current_user.role in ['WH', 'IT', 'Admin'] %}
-            <li class="nav-item sidebar-heading text-uppercase fw-bold mt-3 mb-1 px-2">Kelola Aset Warehouse</li>
-            <li class="nav-item">
-                <a href="/wh/add" class="nav-link {% if request.path == '/wh/add' %}bg-primary text-white active{% else %}text-white-50{% endif %} rounded">➕ Register Asset W/H</a>
-            </li>
-            <li class="nav-item">
-                <a href="/wh/import-page" class="nav-link {% if request.path == '/wh/import-page' %}bg-primary text-white active{% else %}text-white-50{% endif %} rounded">📥 Import Excel W/H</a>
-            </li>
-            <li class="nav-item">
-                <a href="/wh/labels/batch" class="nav-link {% if request.path == '/wh/labels/batch' %}bg-primary text-white active{% else %}text-white-50{% endif %} rounded">🖨️ Cetak Label W/H (A4)</a>
-            </li>
-            {% endif %}
-
-            <!-- GROUP 7: KELOLA ASET QC -->
-            {% if current_user.role in ['QC', 'IT', 'Admin'] %}
-            <li class="nav-item sidebar-heading text-uppercase fw-bold mt-3 mb-1 px-2">Kelola Aset QC</li>
-            <li class="nav-item">
-                <a href="/qc/add" class="nav-link {% if request.path == '/qc/add' %}bg-danger text-white active{% else %}text-white-50{% endif %} rounded">➕ Register Asset QC</a>
-            </li>
-            <li class="nav-item">
-                <a href="/qc/labels/batch" class="nav-link {% if request.path == '/qc/labels/batch' %}bg-danger text-white active{% else %}text-white-50{% endif %} rounded">🖨️ Cetak Label QC (A4)</a>
-            </li>
-            {% endif %}
-
-            <!-- GROUP 8: KELOLA ASET INJECTION -->
-            {% if current_user.role in ['INJ', 'IT', 'Admin'] %}
-            <li class="nav-item sidebar-heading text-uppercase fw-bold mt-3 mb-1 px-2">Kelola Aset Injection</li>
-            <li class="nav-item">
-                <a href="/injection/add" class="nav-link {% if request.path == '/injection/add' %}text-white active{% else %}text-white-50{% endif %} rounded" {% if request.path == '/injection/add' %}style="background-color: #0f766e;"{% endif %}>➕ Register Asset Injection</a>
-            </li>
-            <li class="nav-item">
-                <a href="/injection/labels/batch" class="nav-link {% if request.path == '/injection/labels/batch' %}text-white active{% else %}text-white-50{% endif %} rounded" {% if request.path == '/injection/labels/batch' %}style="background-color: #0f766e;"{% endif %}>🖨️ Cetak Label Injection (A4)</a>
-            </li>
-            {% endif %}
-
-            <!-- GROUP 9: MANAGEMENT -->
-            <li class="nav-item sidebar-heading text-uppercase fw-bold mt-3 mb-1 px-2">Management</li>
-            <li class="nav-item">
-                <a href="/employees" class="nav-link {% if '/employees' in request.path %}bg-primary text-white active{% else %}text-white-50{% endif %} rounded">👥 Data Karyawan</a>
-            </li>
-            <li class="nav-item">
-                <a href="/bast" class="nav-link {% if request.path == '/bast' %}bg-primary text-white active{% else %}text-white-50{% endif %} rounded">📄 Cetak BAST</a>
-            </li>
-            {% if current_user.role in ['IT', 'Admin'] %}
-            <li class="nav-item">
-                <a href="/logs" class="nav-link {% if request.path == '/logs' %}bg-primary text-white active{% else %}text-white-50{% endif %} rounded">📜 Riwayat / Logs</a>
-            </li>
-            {% endif %}
-
-            <!-- GROUP 10: SYSTEM -->
-            {% if current_user.role == 'Admin' %}
-            <li class="nav-item sidebar-heading text-uppercase fw-bold mt-3 mb-1 px-2">System</li>
-            <li class="nav-item">
-                <a href="/users" class="nav-link {% if request.path == '/users' %}bg-primary text-white active{% else %}text-white-50{% endif %} rounded">⚙️ Kelola Akun User</a>
-            </li>
-            {% endif %}
-        </ul>
-
-        <div class="pt-3 border-top border-secondary d-flex justify-content-between align-items-center">
-            <div>
-                <span class="small fw-semibold d-block text-truncate" style="max-width: 120px;">👤 {{ current_user.username }}</span>
-                <span class="badge bg-info text-dark" style="font-size: 9px;">{{ current_user.role }}</span>
-            </div>
-            <a href="/logout" class="btn btn-danger btn-sm">Logout</a>
+        <div>
+            {{ render_sidebar_nav('mob') }}
+        </div>
+        <div class="pt-3 mt-3 border-top border-secondary">
+            {{ render_user_footer() }}
         </div>
     </div>
 </div>
@@ -208,149 +405,17 @@
 <!-- SIDEBAR DESKTOP -->
 <div class="desktop-sidebar d-none d-lg-flex flex-column justify-content-between p-3 text-white">
     <div>
-        <a href="/" class="d-block text-white text-decoration-none mb-1">
+        <a href="{{ '/audit' if current_user.role == 'Auditor' else '/all-assets' }}" class="d-block text-white text-decoration-none mb-1">
             <h4 class="fw-bold mb-0">📦 Asset Manager</h4>
         </a>
         <small class="text-white-50 d-block mb-3" style="font-size: 11px;">IT, GA, DMS, WH, QC & INJ System</small>
-        
         <hr class="border-secondary my-2">
 
-        <ul class="nav flex-column gap-1">
-            <!-- GROUP 1: ANALYTICS -->
-            <li class="nav-item sidebar-heading text-uppercase fw-bold mt-2 mb-1 px-2">Analytics</li>
-            <li class="nav-item">
-                <a href="/analytics" class="nav-link {% if request.path == '/analytics' %}bg-primary text-white active{% else %}text-white-50{% endif %} rounded">📊 Visual Analytics</a>
-            </li>
-
-            <!-- GROUP 2: DATA INVENTARIS -->
-            <li class="nav-item sidebar-heading text-uppercase fw-bold mt-3 mb-1 px-2">Data Inventaris</li>
-            <li class="nav-item">
-                <a href="/all-assets" class="nav-link {% if request.path == '/all-assets' %}bg-primary text-white active{% else %}text-white-50{% endif %} rounded">🗂️ Seluruh Aset (ALL)</a>
-            </li>
-            <li class="nav-item">
-                <a href="/" class="nav-link {% if request.path == '/' %}bg-primary text-white active{% else %}text-white-50{% endif %} rounded">💻 Data Aset IT</a>
-            </li>
-            <li class="nav-item">
-                <a href="/ga" class="nav-link {% if request.path == '/ga' %}bg-primary text-white active{% else %}text-white-50{% endif %} rounded">🏢 Data Aset Umum (GA)</a>
-            </li>
-            <li class="nav-item">
-                <a href="/dms" class="nav-link {% if request.path == '/dms' %}bg-primary text-white active{% else %}text-white-50{% endif %} rounded">📦 Data Asset DMS</a>
-            </li>
-            <li class="nav-item">
-                <a href="/wh" class="nav-link {% if request.path == '/wh' %}bg-primary text-white active{% else %}text-white-50{% endif %} rounded">🏭 Data Asset Warehouse</a>
-            </li>
-            <li class="nav-item">
-                <a href="/qc" class="nav-link {% if '/qc' in request.path %}bg-danger text-white active{% else %}text-white-50{% endif %} rounded">🔬 Data Asset QC</a>
-            </li>
-            <li class="nav-item">
-                <a href="/injection" class="nav-link {% if '/injection' in request.path %}text-white active{% else %}text-white-50{% endif %} rounded" {% if '/injection' in request.path %}style="background-color: #0f766e;"{% endif %}>⚙️ Data Asset Injection</a>
-            </li>
-
-            <!-- GROUP 3: KELOLA ASET IT -->
-            {% if current_user.role in ['IT', 'Admin'] %}
-            <li class="nav-item sidebar-heading text-uppercase fw-bold mt-3 mb-1 px-2">Kelola Aset IT</li>
-            <li class="nav-item">
-                <a href="/add" class="nav-link {% if request.path == '/add' %}bg-primary text-white active{% else %}text-white-50{% endif %} rounded">➕ Register Aset IT</a>
-            </li>
-            <li class="nav-item">
-                <a href="/add-batch" class="nav-link {% if request.path == '/add-batch' %}bg-primary text-white active{% else %}text-white-50{% endif %} rounded">📦 Pengadaan Batch IT</a>
-            </li>
-            <li class="nav-item">
-                <a href="/import/it" class="nav-link {% if request.path == '/import/it' %}bg-primary text-white active{% else %}text-white-50{% endif %} rounded">📥 Import Excel IT</a>
-            </li>
-            {% endif %}
-
-            <!-- GROUP 4: KELOLA ASET GA -->
-            {% if current_user.role in ['GA', 'Admin'] %}
-            <li class="nav-item sidebar-heading text-uppercase fw-bold mt-3 mb-1 px-2">Kelola Aset GA</li>
-            <li class="nav-item">
-                <a href="/ga/add" class="nav-link {% if request.path == '/ga/add' %}bg-primary text-white active{% else %}text-white-50{% endif %} rounded">➕ Register Aset Umum</a>
-            </li>
-            <li class="nav-item">
-                <a href="/ga/import" class="nav-link {% if request.path == '/ga/import' %}bg-primary text-white active{% else %}text-white-50{% endif %} rounded">📥 Import Excel GA</a>
-            </li>
-            {% endif %}
-
-            <!-- GROUP 5: KELOLA ASET DMS -->
-            {% if current_user.role in ['DMS', 'IT', 'Admin'] %}
-            <li class="nav-item sidebar-heading text-uppercase fw-bold mt-3 mb-1 px-2">Kelola Aset DMS</li>
-            <li class="nav-item">
-                <a href="/dms/add" class="nav-link {% if request.path == '/dms/add' %}bg-primary text-white active{% else %}text-white-50{% endif %} rounded">➕ Register Asset DMS</a>
-            </li>
-            <li class="nav-item">
-                <a href="/dms/labels/batch" class="nav-link {% if request.path == '/dms/labels/batch' %}bg-primary text-white active{% else %}text-white-50{% endif %} rounded">🖨️ Cetak Label DMS (A4)</a>
-            </li>
-            {% endif %}
-
-            <!-- GROUP 6: KELOLA ASET WAREHOUSE -->
-            {% if current_user.role in ['WH', 'IT', 'Admin'] %}
-            <li class="nav-item sidebar-heading text-uppercase fw-bold mt-3 mb-1 px-2">Kelola Aset Warehouse</li>
-            <li class="nav-item">
-                <a href="/wh/add" class="nav-link {% if request.path == '/wh/add' %}bg-primary text-white active{% else %}text-white-50{% endif %} rounded">➕ Register Asset W/H</a>
-            </li>
-            <li class="nav-item">
-                <a href="/wh/import-page" class="nav-link {% if request.path == '/wh/import-page' %}bg-primary text-white active{% else %}text-white-50{% endif %} rounded">📥 Import Excel W/H</a>
-            </li>
-            <li class="nav-item">
-                <a href="/wh/labels/batch" class="nav-link {% if request.path == '/wh/labels/batch' %}bg-primary text-white active{% else %}text-white-50{% endif %} rounded">🖨️ Cetak Label W/H (A4)</a>
-            </li>
-            {% endif %}
-
-            <!-- GROUP 7: KELOLA ASET QC -->
-            {% if current_user.role in ['QC', 'IT', 'Admin'] %}
-            <li class="nav-item sidebar-heading text-uppercase fw-bold mt-3 mb-1 px-2">Kelola Aset QC</li>
-            <li class="nav-item">
-                <a href="/qc/add" class="nav-link {% if request.path == '/qc/add' %}bg-danger text-white active{% else %}text-white-50{% endif %} rounded">➕ Register Asset QC</a>
-            </li>
-            <li class="nav-item">
-                <a href="/qc/labels/batch" class="nav-link {% if request.path == '/qc/labels/batch' %}bg-danger text-white active{% else %}text-white-50{% endif %} rounded">🖨️ Cetak Label QC (A4)</a>
-            </li>
-            {% endif %}
-
-            <!-- GROUP 8: KELOLA ASET INJECTION -->
-            {% if current_user.role in ['INJ', 'IT', 'Admin'] %}
-            <li class="nav-item sidebar-heading text-uppercase fw-bold mt-3 mb-1 px-2">Kelola Aset Injection</li>
-            <li class="nav-item">
-                <a href="/injection/add" class="nav-link {% if request.path == '/injection/add' %}text-white active{% else %}text-white-50{% endif %} rounded" {% if request.path == '/injection/add' %}style="background-color: #0f766e;"{% endif %}>➕ Register Asset Injection</a>
-            </li>
-            <li class="nav-item">
-                <a href="/injection/labels/batch" class="nav-link {% if request.path == '/injection/labels/batch' %}text-white active{% else %}text-white-50{% endif %} rounded" {% if request.path == '/injection/labels/batch' %}style="background-color: #0f766e;"{% endif %}>🖨️ Cetak Label Injection (A4)</a>
-            </li>
-            {% endif %}
-
-            <!-- GROUP 9: MANAGEMENT -->
-            <li class="nav-item sidebar-heading text-uppercase fw-bold mt-3 mb-1 px-2">Management</li>
-            <li class="nav-item">
-                <a href="/employees" class="nav-link {% if '/employees' in request.path %}bg-primary text-white active{% else %}text-white-50{% endif %} rounded">👥 Data Karyawan</a>
-            </li>
-            <li class="nav-item">
-                <a href="/bast" class="nav-link {% if request.path == '/bast' %}bg-primary text-white active{% else %}text-white-50{% endif %} rounded">📄 Cetak BAST</a>
-            </li>
-            {% if current_user.role in ['IT', 'Admin'] %}
-            <li class="nav-item">
-                <a href="/logs" class="nav-link {% if request.path == '/logs' %}bg-primary text-white active{% else %}text-white-50{% endif %} rounded">📜 Riwayat / Logs</a>
-            </li>
-            {% endif %}
-
-            <!-- GROUP 10: SYSTEM -->
-            {% if current_user.role == 'Admin' %}
-            <li class="nav-item sidebar-heading text-uppercase fw-bold mt-3 mb-1 px-2">System</li>
-            <li class="nav-item">
-                <a href="/users" class="nav-link {% if request.path == '/users' %}bg-primary text-white active{% else %}text-white-50{% endif %} rounded">⚙️ Kelola Akun User</a>
-            </li>
-            {% endif %}
-        </ul>
+        {{ render_sidebar_nav('desk') }}
     </div>
-    
-    <div>
-        <hr class="border-secondary my-2">
-        <div class="d-flex align-items-center justify-content-between">
-            <div>
-                <span class="small fw-semibold d-block text-truncate" style="max-width: 120px;">👤 {{ current_user.username }}</span>
-                <span class="badge bg-info text-dark" style="font-size: 9px;">{{ current_user.role }}</span>
-            </div>
-            <a href="/logout" class="btn btn-danger btn-sm">Logout</a>
-        </div>
+
+    <div class="pt-3 mt-3 border-top border-secondary">
+        {{ render_user_footer() }}
     </div>
 </div>
 
